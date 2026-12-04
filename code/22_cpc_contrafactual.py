@@ -151,8 +151,10 @@ def _tol_nidd(x, k_nidd, k_raw):
     """Reproduction tolerance of the standardized IDD in one area, given its published raw IDD x.
 
     For non-outliers NIDD = 5 (x - a)/(b - a), with a, b the minimum and maximum raw IDD over |z| <= 3 (z with the
-    unweighted mean and sd, ddof = 1); raw IDD rounded to k_raw decimals moves NIDD by at most 7.5 10^-k_raw/(b - a),
-    and publishing NIDD at k_nidd decimals adds 0.5 10^-k_nidd. TOL if fewer than 2 values or b == a."""
+    unweighted mean and sd, ddof = 1). Its partials in a and b weigh (b - x)/(b - a) and (x - a)/(b - a), which sum
+    to 1, so to first order rounding moves NIDD by at most 5 (|dx| + max(|da|, |db|))/(b - a); with raw IDD rounded
+    to k_raw decimals (each error <= 0.5 10^-k_raw) that is 5 10^-k_raw/(b - a). Publishing NIDD at k_nidd decimals
+    adds 0.5 10^-k_nidd. TOL if fewer than 2 values or b == a."""
     v = x.dropna()
     if len(v) < 2:
         return TOL
@@ -162,7 +164,7 @@ def _tol_nidd(x, k_nidd, k_raw):
     dentro = v[((v - v.mean()) / sd).abs() <= 3]
     if len(dentro) == 0 or dentro.max() == dentro.min():
         return TOL
-    return max(TOL, 0.5 * 10.0 ** -k_nidd + 7.5 * 10.0 ** -k_raw / (dentro.max() - dentro.min()))
+    return max(TOL, 0.5 * 10.0 ** -k_nidd + 5 * 10.0 ** -k_raw / (dentro.max() - dentro.min()))
 
 
 def status_areas(idd, rec, ano):
@@ -194,8 +196,8 @@ def status_areas(idd, rec, ano):
         tol = _tol_nidd(g['idd_pub'], k_nidd, k_raw)
         mx_nidd = max_nidd.get(area, np.nan)
         nidd_ok = bool(np.isnan(mx_nidd) or mx_nidd <= tol + EPS)
-        entra = bool(todos and mx <= TOL_AREA and nidd_ok)
-        estrita = bool(todos and mx <= TOL_ESTRITA.get(ano, TOL) and nidd_ok)
+        entra = bool(todos and mx <= TOL_AREA + EPS and nidd_ok)
+        estrita = bool(todos and mx <= TOL_ESTRITA.get(ano, TOL) + EPS and nidd_ok)
         linhas.append(dict(ano=ano, area=int(area), cursos=len(g), ligados=lig, max_dif=mx, mediana_dif=g['dif'].median(),
                            entra=entra, estrita=estrita, tol_nidd=tol, max_dif_nidd=mx_nidd, nidd_ok=nidd_ok))
     return pd.DataFrame(linhas, columns=['ano', 'area', 'cursos', 'ligados', 'max_dif', 'mediana_dif', 'entra', 'estrita',
@@ -304,14 +306,16 @@ def _bandas_dif(a, b):
     return (a.isna() != b.isna()) | ((a != b).fillna(False).astype(bool))
 
 
-def _difere_faixa_cpc(s, col, ano, sel, faixa5):
+def _difere_faixa_cpc(s, col, cpc, casas, ano, sel, faixa5):
     """Courses in sel whose CPC band col differs from the published one. In ANOS_FAIXA5_SEM_NOTA a published 5 against a
-    computed 4 is not a difference: those courses go into the set faixa5."""
+    computed 4 is not a difference when the continuous value cpc alone gives 5 (ind.faixa at casas decimals), i.e. the
+    input rule demoted it to 4: those courses go into the set faixa5. Any other mismatch counts."""
     mf = _bandas_dif(s[col], s['faixa_cpc_pub']) & sel
     if ano in ANOS_FAIXA5_SEM_NOTA:
         pub5 = (s['faixa_cpc_pub'].astype('Int64') == 5).fillna(False).astype(bool)
         calc4 = (s[col].astype('Int64') == 4).fillna(False).astype(bool)
-        isento = mf & pub5 & calc4
+        valor5 = (ind.faixa(s[cpc], casas) == 5).fillna(False).astype(bool)
+        isento = mf & pub5 & calc4 & valor5
         faixa5.update(s.loc[isento, 'curso'].astype(int).tolist())
         mf = mf & ~isento
     return mf
@@ -322,7 +326,8 @@ def verifica(s, ano):
 
     The nidd_rep check compares each course with its area's tol_nidd (s.attrs['status'], TOL without it) and skips the
     areas whose published NIDD is not reproduced (nidd_ok false: out, in areas_fora). In ANOS_FAIXA5_SEM_NOTA a published
-    CPC band 5 against a computed 4 is counted (faixa5_sem_regra), not a failure. The validation (ANOS_VALIDACAO) skips
+    CPC band 5 against a computed 4 whose continuous value alone gives 5 (the input rule demoted it) is counted
+    (faixa5_sem_regra, faixa5_sem_regra_cursos), not a failure. The validation (ANOS_VALIDACAO) skips
     the areas with tau < TAU_MIN (areas_tau_min). Every tolerance has the margin EPS."""
     chave = s['area'].astype(float)
     st = s.attrs.get('status')
@@ -347,7 +352,8 @@ def verifica(s, ano):
     if (d_cpc > TOL + EPS).any():
         _pior(s, 'cpc_rep (recomputed continuous CPC)', ano, d_cpc, TOL)
     faixa5 = set()
-    mf = _difere_faixa_cpc(s, 'faixa_cpc_rep', ano, True, faixa5)
+    casas_cpc = ind.casas_publicadas(s['cpc_pub'])
+    mf = _difere_faixa_cpc(s, 'faixa_cpc_rep', 'cpc_pub', casas_cpc, ano, True, faixa5)
     if mf.any():
         raise ReproducaoFalhou(f'{ano}: faixa_cpc differs from the published band; worst course {int(s.loc[mf.idxmax(), "curso"])}')
     tau_min = areas_tau_min(ano)
@@ -359,7 +365,7 @@ def verifica(s, ano):
         d_chk = d_novo.where(~sel | d_novo.notna(), np.inf)
         if (d_chk > TOL + EPS).any():
             _pior(s, 'cpc_novo (CPC with the recomputed IDD)', ano, d_chk, TOL)
-        mf = _difere_faixa_cpc(s, 'faixa_cpc_novo', ano, sel, faixa5)
+        mf = _difere_faixa_cpc(s, 'faixa_cpc_novo', 'cpc_novo', casas_cpc, ano, sel, faixa5)
         if mf.any():
             raise ReproducaoFalhou(f'{ano}: faixa_cpc_novo differs from the published band; worst course {int(s.loc[mf.idxmax(), "curso"])}')
     fora = s.loc[s['idd_pub'].notna() & ~s['area_entra'], 'area'].dropna().astype(int).unique().tolist()
@@ -376,7 +382,7 @@ def verifica(s, ano):
                 max_dif_nidd_novo=mx(d_idd_novo), mediana_dif_nidd_novo=med(d_idd_novo),
                 n_cpc_nao_reproduzidos=len(nao_rep), cpc_nao_reproduzidos=nao_rep, areas_fora=sorted(fora),
                 nidd_branco_zero=s.attrs.get('nidd_branco_zero', np.nan), nidd_cpc_sem_idd=s.attrs.get('nidd_cpc_sem_idd', np.nan),
-                faixa5_sem_regra=len(faixa5), areas_tau_min=tau_min)
+                faixa5_sem_regra=len(faixa5), faixa5_sem_regra_cursos=sorted(faixa5), areas_tau_min=tau_min)
 
 
 def principal(argv):
@@ -390,12 +396,12 @@ def principal(argv):
             series.append(s); repro.append(r)
             print(ano, f'{r["cursos"]} courses; areas out {r["areas_fora"]}; CPC not reproduced {r["n_cpc_nao_reproduzidos"]}; '
                        f'blank NIDD read as 0: {r["nidd_branco_zero"]}; CPC-sheet NIDD dropped (no published IDD): {r["nidd_cpc_sem_idd"]}; '
-                       f'band 5 without the rule: {r["faixa5_sem_regra"]}; areas with tau < {TAU_MIN}: {r["areas_tau_min"]}', flush=True)
+                       f'band 5 without the rule: {r["faixa5_sem_regra"]} {r["faixa5_sem_regra_cursos"]}; areas with tau < {TAU_MIN}: {r["areas_tau_min"]}', flush=True)
     except ReproducaoFalhou as e:
         print(f'REPRODUCTION FAILED: {e}', file=sys.stderr)
         sys.exit(1)
     rep = pd.DataFrame(repro)
-    for c in ['areas_fora', 'cpc_nao_reproduzidos', 'areas_tau_min']:
+    for c in ['areas_fora', 'cpc_nao_reproduzidos', 'faixa5_sem_regra_cursos', 'areas_tau_min']:
         rep[c] = rep[c].map(lambda l: ','.join(map(str, l)))
     for nome, d in [('22_serie_corrigida.csv', pd.concat(series)), ('22_reproducao.csv', rep), ('22_status_areas.csv', pd.concat(status))]:
         d.to_csv(f'{RES}/{nome}', sep=';', index=False, float_format='%.4f')

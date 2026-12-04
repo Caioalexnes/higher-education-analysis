@@ -274,6 +274,16 @@ def test_status_areas(m):
     assert s19.loc[3, 'entra'] and not s19.loc[3, 'estrita']
 
 
+def test_status_areas_margem(m):
+    # 4-decimal values exactly on a limit differ by slightly more than it in float
+    assert 1.0017 - 1.0007 > 0.001 and 1.05 - 1.0 > 0.05
+    idd = pd.DataFrame({'curso': range(1, 7), 'area': [1, 1, 1, 2, 2, 2], 'idd_pub': [1.0007, 0.5, 0.0, 1.0, 0.5, 0.0]})
+    rec = pd.DataFrame({'curso': range(1, 7), 'idd_novo': [1.0017, 0.5, 0.0, 1.05, 0.5, 0.0], 'idd_antigo_todos': np.nan})
+    st = m.status_areas(idd, rec, 2023).set_index('area')
+    assert st.loc[1, 'entra'] and st.loc[1, 'estrita']  # exactly 0.001
+    assert st.loc[2, 'entra'] and not st.loc[2, 'estrita']  # exactly 0.05
+
+
 def test_serie_contrafactual(m, amb):
     rec = monta(amb)
     # area 5: idd_novo == idd_pub; area 6: shifted by 0.02 (inside the 0.05 area limit)
@@ -478,7 +488,7 @@ def test_tolerancia_por_area(m, amb):
     raw = rec.loc[rec.area == 6, 'idd_antigo_todos']
     z = (raw - raw.mean()) / raw.std(ddof=1)
     a, b = raw[z.abs() <= 3].min(), raw[z.abs() <= 3].max()
-    assert st.loc[6, 'tol_nidd'] == pytest.approx(max(m.TOL, 0.5 * 10 ** -3 + 7.5 * 10 ** -3 / (b - a)))
+    assert st.loc[6, 'tol_nidd'] == pytest.approx(max(m.TOL, 0.5 * 10 ** -3 + 5 * 10 ** -3 / (b - a)))
     assert m.TOL < st.loc[6, 'max_dif_nidd'] <= st.loc[6, 'tol_nidd']  # the flat 0.001 would have stopped the run
     assert st.loc[6, 'nidd_ok'] and st.loc[6, 'entra'] and st.loc[6, 'estrita']
     assert st.loc[5, 'max_dif_nidd'] == pytest.approx(0.05, abs=0.001) and st.loc[5, 'max_dif'] == 0
@@ -505,7 +515,7 @@ def test_faixa5_sem_nota(m, amb):
     c = s.set_index('curso').loc[109]
     assert (c['faixa_cpc_pub'], c['faixa_cpc_rep'], c['faixa_cpc_novo']) == (5, 4, 4)
     r = m.verifica(s, 2023)
-    assert r['faixa5_sem_regra'] == 1
+    assert r['faixa5_sem_regra'] == 1 and r['faixa5_sem_regra_cursos'] == [109]
     # the same data in 2022 (rule of NT 4/2023 applies)
     with pytest.raises(m.ReproducaoFalhou, match='faixa_cpc'):
         m.verifica(s, 2022)
@@ -513,6 +523,17 @@ def test_faixa5_sem_nota(m, amb):
     t = s.copy()
     t.loc[t.curso == 109, ['faixa_cpc_pub', 'faixa_cpc_rep']] = [4, 5]
     with pytest.raises(m.ReproducaoFalhou, match='faixa_cpc'):
+        m.verifica(t, 2023)
+    # published 5 with a continuous value below 3.945 (band 4 without the input rule): not exempted in 2023
+    t = s.copy()
+    t.loc[t.curso == 109, ['cpc_pub', 'cpc_rep', 'cpc_novo']] = 3.9
+    with pytest.raises(m.ReproducaoFalhou, match='faixa_cpc differs'):
+        m.verifica(t, 2023)
+    # the same in the validation check: cpc_novo within TOL of cpc_pub but below 3.945 after rounding
+    t = s.copy()
+    t.loc[t.curso == 109, ['cpc_pub', 'cpc_rep', 'cpc_novo']] = [3.945, 3.945, 3.9442]
+    assert m.ind.faixa(t.loc[t.curso == 109, 'cpc_pub'], 3).tolist() == [5]
+    with pytest.raises(m.ReproducaoFalhou, match='faixa_cpc_novo'):
         m.verifica(t, 2023)
 
 
@@ -544,6 +565,6 @@ def test_cli_grava_status(m, amb, capsys):
     assert st['ano'].tolist() == [2021, 2021, 2023, 2023] and st['nidd_ok'].all()
     assert len(pd.read_csv(amb / '22_serie_corrigida.csv', sep=';')) == 48
     rep = pd.read_csv(amb / '22_reproducao.csv', sep=';')
-    assert {'nidd_branco_zero', 'nidd_cpc_sem_idd', 'faixa5_sem_regra', 'areas_tau_min'} <= set(rep.columns)
+    assert {'nidd_branco_zero', 'nidd_cpc_sem_idd', 'faixa5_sem_regra', 'faixa5_sem_regra_cursos', 'areas_tau_min'} <= set(rep.columns)
     out = capsys.readouterr().out
     assert 'band 5 without the rule' in out and 'tau' in out
