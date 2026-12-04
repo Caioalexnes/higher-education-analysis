@@ -78,7 +78,7 @@ def t3(amostra, sizes=('1-14', '15-39', '40+'), size_dim='tamanho', full=True):
     return body
 COLS3 = 'lrrrrrrrr'
 save('tab_cruzamentos', tab(COLS3, HEAD3, t3('principal')))
-save('tab_a_estrita', tab(COLS3, HEAD3, t3('estrita', full=False)))
+save('tab_a_estrita', tab(COLS3, HEAD3, t3('estrita')))
 SD = ['1-5', '6-10', '11-20', '21-40', '41-80', '81+']
 save('tab_a_tamanho_sd', tab(COLS3, HEAD3, [row('principal', 'tamanho_sd', g, indent=False) for g in SD]))
 
@@ -127,4 +127,4 @@ def fig(ano_list, name, w, h):
     ax[0, 0].set_title('Published definition', fontsize=9); ax[0, 1].set_title('Current definition', fontsize=9)
     f.tight_layout(); f.savefig(f'{FIG}/{name}.pdf', metadata={'CreationDate': None}); plt.close(f)
 fig([2019], 'fig_funil', 6.3, 3.0)
-fig([2016, 2017, 2018, 2019, 2021], 'fig_a_funil_edicoes', 6.3, 9.0)
+fig([2016, 2017, 2018, 2019, 2021], 'fig_a_funil_edicoes', 6.3, 8.0)
