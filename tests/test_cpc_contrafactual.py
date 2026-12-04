@@ -44,14 +44,22 @@ def amb(m, tmp_path, monkeypatch):
     return tmp_path
 
 
-def monta(tmp, n=12, areas=(5, 6)):
-    """Consistent toy edition: two areas, published values computed with the rules and rounded as INEP does."""
+def monta(tmp, n=12, areas=(5, 6), casas_raw=None, casas_nidd=4, desvio=None, sem_idd=()):
+    """Consistent toy edition: two areas, published values computed with the rules and rounded as INEP does.
+
+    casas_raw: decimals of the published raw IDD (None: unrounded); casas_nidd: decimals of the standardized IDD;
+    desvio: {course: amount} added to its standardized IDD before rounding (both sheets, CPC computed with it);
+    sem_idd: courses without a raw IDD (blank standardized IDD, band SC, CPC without the IDD)."""
     rng = np.random.default_rng(3)
     cur = np.arange(100, 100 + n * len(areas))
     area = np.repeat(areas, n)
     raw = rng.normal(0, 1, len(cur))
-    nidd = nota_padronizada(pd.Series(raw), pd.Series(area)).round(4)
-    fidd = faixa(nidd, 4)
+    if casas_raw is not None:
+        raw = raw.round(casas_raw)
+    raw[np.isin(cur, list(sem_idd))] = np.nan
+    nidd = nota_padronizada(pd.Series(raw), pd.Series(area))
+    nidd = (nidd + pd.Series(cur).map(desvio or {}).fillna(0.0)).round(casas_nidd)
+    fidd = faixa(nidd, casas_nidd)
     ins = pd.DataFrame({k: rng.uniform(1.0, 4.5, len(cur)).round(3) for k in ['nc', 'doutores', 'mestres', 'regime', 'odp', 'infra', 'oport']})
     ins['nidd'] = nidd.round(3)
     cpc = cpc_continuo(ins).round(3)
@@ -77,6 +85,23 @@ def monta(tmp, n=12, areas=(5, 6)):
 
 def grava_rec(tmp, rec, ano=2023):
     rec.to_csv(tmp / f'15_idd_cursos_{ano}.csv', sep=';', index=False)
+
+
+COL_CPC = {'nc': 'Conceito Enade (Contínuo)', 'nidd': 'Nota Padronizada - IDD', 'doutores': 'Nota Padronizada - Doutores',
+           'mestres': 'Nota Padronizada - Mestres', 'regime': 'Nota Padronizada - Regime de Trabalho',
+           'odp': 'Nota Padronizada - Organização Didático-Pedagógica', 'infra': 'Nota Padronizada - Infraestrutura e Instalações Físicas',
+           'oport': 'Nota Padronizada - Oportunidade de Ampliação da Formação'}
+
+
+def recalcula_cpc(cp, linhas, sem_idd=False):
+    """Published continuous CPC of the given rows of a toy CPC sheet recomputed from its inputs (without the IDD if
+    sem_idd), rounded as INEP does; returns the inputs and the CPC so the caller can set the band."""
+    ins = pd.DataFrame({k: cp.loc[linhas, c].astype(float) for k, c in COL_CPC.items()})
+    if sem_idd:
+        ins['nidd'] = np.nan
+    cpc = cpc_continuo(ins).round(3)
+    cp.loc[linhas, 'CPC (Contínuo)'] = cpc
+    return ins, cpc
 
 
 def test_le_cpc_layouts(m, amb):
@@ -147,28 +172,36 @@ def test_le_cpc_layout_2016(m, amb, monkeypatch):
     assert d['categoria'].tolist() == ['Pública Federal'] * 3
 
 
+CAB_2018 = ['Ano', 'Código da IES', 'Nome da IES', 'Sigla da IES', 'Organização Acadêmica', 'Categoria Administrativa', 'Código do Curso',
+            'Código da Área', 'Área de Avaliação', 'Modalidade de Ensino', 'Código do Município', 'Município do Curso', 'Sigla da UF',
+            'Nº de Concluintes Inscritos', 'Nº de Concluintes Participantes', 'Nota Bruta - FG', 'Nota Padronizada - FG', 'Nota Bruta - CE',
+            'Nota Padronizada - CE', 'Conceito Enade (Contínuo)', 'Concluintes participantes com nota no Enem',
+            'Proporção de concluintes participantes com nota no Enem', 'Nota Bruta - IDD', 'Nota Padronizada - IDD',
+            'Nota Bruta - Organização Didático-Pedagógica', 'Nota Padronizada - Organização Didático-Pedagógica',
+            'Nota Bruta - Infraestrutura e Instalações Físicas', 'Nota Padronizada - Infraestrutura e Instalações Físicas',
+            'Nota Bruta - Oportunidade de Ampliação da Formação', 'Nota Padronizada - Oportunidade de Ampliação da Formação',
+            'Nota Bruta - Mestres', 'Nota Padronizada - Mestres', 'Nota Bruta - Doutores', 'Nota Padronizada - Doutores',
+            'Nota Bruta - Regime de Trabalho', 'Nota Padronizada - Regime de Trabalho', 'CPC (Contínuo)', 'CPC (Faixa)']
+
+
+def linha_2018(curso, modal, nc, idd, cpc, faixa):
+    """One course row of the 2018 CPC CSV (decimal comma), with the given Enade, standardized IDD and CPC fields."""
+    v = ['2018', '1', 'UNIVERSIDADE FEDERAL DE MATO GROSSO', 'UFMT', 'Universidade', 'Pública Federal', str(curso), '2', 'DIREITO', modal,
+         '5103403', 'CUIABA', 'MT', '82', '72', '68,40972', '4,73046', '50,31806', '4,02107', nc, '68', '0,94444', '-1,20286', idd,
+         '4,00294', '0,86503', '3,87777', '1,22725', '4,15202', '2,48336', '0,97872', '4,85607', '0,82979', '4,33752', '1', '5', cpc, faixa]
+    assert len(v) == len(CAB_2018)
+    return ';'.join(v)
+
+
+def grava_csv_2018(tmp, linhas):
+    corpo = [';'.join(CAB_2018)] + linhas + [';' * (len(CAB_2018) - 1)] * 4
+    (tmp / 'cpc2018.csv').write_bytes(('\r\n'.join(corpo) + '\r\n').encode('latin-1'))
+
+
 def test_le_cpc_csv_2018(m, amb, monkeypatch):
-    cab = ['Ano', 'Código da IES', 'Nome da IES', 'Sigla da IES', 'Organização Acadêmica', 'Categoria Administrativa', 'Código do Curso',
-           'Código da Área', 'Área de Avaliação', 'Modalidade de Ensino', 'Código do Município', 'Município do Curso', 'Sigla da UF',
-           'Nº de Concluintes Inscritos', 'Nº de Concluintes Participantes', 'Nota Bruta - FG', 'Nota Padronizada - FG', 'Nota Bruta - CE',
-           'Nota Padronizada - CE', 'Conceito Enade (Contínuo)', 'Concluintes participantes com nota no Enem',
-           'Proporção de concluintes participantes com nota no Enem', 'Nota Bruta - IDD', 'Nota Padronizada - IDD',
-           'Nota Bruta - Organização Didático-Pedagógica', 'Nota Padronizada - Organização Didático-Pedagógica',
-           'Nota Bruta - Infraestrutura e Instalações Físicas', 'Nota Padronizada - Infraestrutura e Instalações Físicas',
-           'Nota Bruta - Oportunidade de Ampliação da Formação', 'Nota Padronizada - Oportunidade de Ampliação da Formação',
-           'Nota Bruta - Mestres', 'Nota Padronizada - Mestres', 'Nota Bruta - Doutores', 'Nota Padronizada - Doutores',
-           'Nota Bruta - Regime de Trabalho', 'Nota Padronizada - Regime de Trabalho', 'CPC (Contínuo)', 'CPC (Faixa)']
-    def linha(curso, modal, nc, idd, cpc, faixa):
-        v = ['2018', '1', 'UNIVERSIDADE FEDERAL DE MATO GROSSO', 'UFMT', 'Universidade', 'Pública Federal', str(curso), '2', 'DIREITO', modal,
-             '5103403', 'CUIABA', 'MT', '82', '72', '68,40972', '4,73046', '50,31806', '4,02107', nc, '68', '0,94444', '-1,20286', idd,
-             '4,00294', '0,86503', '3,87777', '1,22725', '4,15202', '2,48336', '0,97872', '4,85607', '0,82979', '4,33752', '1', '5', cpc, faixa]
-        assert len(v) == len(cab)
-        return ';'.join(v)
-    corpo = [';'.join(cab), linha(1, 'Educação Presencial', '4,19842', '1,74298', '3,02788', '4'),
-             linha(2, 'Educação a Distância', '2,50000', '-0,50000', '2,10000', 'SC'),
-             linha(3, 'Educação Presencial', '3,00000', '0,25000', '2,75000', '3')]
-    corpo += [';' * (len(cab) - 1)] * 4
-    (amb / 'cpc2018.csv').write_bytes(('\r\n'.join(corpo) + '\r\n').encode('latin-1'))
+    grava_csv_2018(amb, [linha_2018(1, 'Educação Presencial', '4,19842', '1,74298', '3,02788', '4'),
+                         linha_2018(2, 'Educação a Distância', '2,50000', '-0,50000', '2,10000', 'SC'),
+                         linha_2018(3, 'Educação Presencial', '3,00000', '0,25000', '2,75000', '3')])
     monkeypatch.setattr(m, 'ARQ_CPC', {2018: 'cpc2018.csv'})
     d = m.le_cpc(2018)
     assert len(d) == 3
@@ -179,6 +212,23 @@ def test_le_cpc_csv_2018(m, amb, monkeypatch):
     assert d['faixa_cpc_pub'].tolist() == [4, pd.NA, 3]
     assert d['modalidade'].tolist() == ['presencial', 'distancia', 'presencial']
     assert d['categoria'].tolist() == ['Pública Federal'] * 3
+
+
+def test_csv_tracos(m, amb, monkeypatch):
+    # '-' marks a missing value in INEP's CSV; the columns that carry it must still have their decimal commas parsed
+    grava_csv_2018(amb, [linha_2018(1, 'Educação Presencial', '4,19842', '1,74298', '3,02788', '4'),
+                         linha_2018(2, 'Educação a Distância', '-', '-', '-', 'SC'),
+                         linha_2018(3, 'Educação Presencial', '3,00000', '0,25000', '2,75000', '3')])
+    monkeypatch.setattr(m, 'ARQ_CPC', {2018: 'cpc2018.csv'})
+    d = m.le_cpc(2018)
+    assert d['curso'].tolist() == [1, 2, 3]
+    for c, esperado in [('nc', [4.19842, 3.0]), ('nidd', [1.74298, 0.25]), ('cpc_pub', [3.02788, 2.75])]:
+        assert d[c].dtype == float
+        assert d[c].isna().tolist() == [False, True, False]
+        assert d[c].dropna().tolist() == esperado
+    assert d['mestres'].tolist() == [4.85607] * 3 and d['regime'].tolist() == [5.0] * 3
+    assert d['faixa_cpc_pub'].tolist() == [4, pd.NA, 3]
+    assert d['categoria'].tolist() == ['Pública Federal'] * 3 and d['modalidade'].tolist() == ['presencial', 'distancia', 'presencial']
 
 
 def test_le_idd_layouts(m, amb):
@@ -210,7 +260,8 @@ def test_status_areas(m):
                         'idd_novo': [0.03, 1.0, 0.0, 1.0, 0.0004, 1.0, 2.0, 3.0],
                         'idd_antigo_todos': np.nan})
     st = m.status_areas(idd, rec, 2023).set_index('area')
-    assert list(m.status_areas(idd, rec, 2023).columns) == ['ano', 'area', 'cursos', 'ligados', 'max_dif', 'mediana_dif', 'entra', 'estrita']
+    assert list(m.status_areas(idd, rec, 2023).columns) == ['ano', 'area', 'cursos', 'ligados', 'max_dif', 'mediana_dif', 'entra', 'estrita',
+                                                            'tol_nidd', 'max_dif_nidd', 'nidd_ok']
     assert st.loc[1, 'entra'] and not st.loc[1, 'estrita'] and st.loc[1, 'max_dif'] == pytest.approx(0.03)
     assert not st.loc[2, 'entra'] and not st.loc[2, 'estrita']
     assert st.loc[2, 'cursos'] == 3 and st.loc[2, 'ligados'] == 2
@@ -281,11 +332,12 @@ def test_verifica_para(m, amb):
     grava_rec(amb, rec)
     base_idd = pd.read_excel(amb / 'idd.xlsx')
     base_cpc = pd.read_excel(amb / 'cpc.xlsx')
-    # 1. published nidd perturbed by the same amount in both sheets: only the nidd_rep check can fail
-    p = base_idd.copy(); p.loc[3, 'IDD (Contínuo)'] += 0.002; p.to_excel(amb / 'idd.xlsx', index=False)
-    c = base_cpc.copy(); c.loc[3, 'Nota Padronizada - IDD'] += 0.002; c.to_excel(amb / 'cpc.xlsx', index=False)
+    # 1. reproduced nidd off by 0.002 in an area whose published NIDD is reproduced (nidd_ok): the nidd_rep check fails
+    #    (a published NIDD off in the sheets puts its area out instead; see test_tolerancia_por_area)
+    s = m.serie(2023)
+    s.loc[3, 'nidd_rep'] += 0.002
     with pytest.raises(m.ReproducaoFalhou, match='nidd_rep'):
-        m.verifica(m.serie(2023), 2023)
+        m.verifica(s, 2023)
     # 2. nidd differing between the IDD and CPC sheets
     base_idd.to_excel(amb / 'idd.xlsx', index=False)
     c = base_cpc.copy(); c.loc[4, 'Nota Padronizada - IDD'] += 0.002; c.to_excel(amb / 'cpc.xlsx', index=False)
@@ -332,6 +384,11 @@ def test_contagem_por_planilha(m, amb):
     # course 100 only in the CPC sheet, course 101 only in the IDD sheet (blank raw IDD, band SC)
     idd = idd[idd['Código do Curso'] != 100]
     cp = cp[cp[' Código do Curso '] != 101]
+    # no published IDD for course 100, so no IDD in its CPC (NP IDD 0, Enade at 0.55), as INEP does for band SC
+    i100 = cp.index[cp[' Código do Curso '] == 100]
+    cp.loc[i100, 'Nota Padronizada - IDD'] = 0.0
+    ins, cpc = recalcula_cpc(cp, i100, sem_idd=True)
+    cp.loc[i100, 'CPC (Faixa)'] = faixa_cpc(cpc, ins, 3).astype(int)
     idd.to_excel(amb / 'idd.xlsx', index=False); cp.to_excel(amb / 'cpc.xlsx', index=False)
     rec = rec[rec.curso != 100]
     grava_rec(amb, rec)
@@ -342,3 +399,151 @@ def test_contagem_por_planilha(m, amb):
     assert s.loc[s.curso == 101, 'modalidade'].iloc[0] == 'presencial'
     r = m.verifica(s, 2023)
     assert r['cursos_idd_sem_cpc'] == 1 and r['cursos_cpc_sem_idd'] == 1
+    assert r['nidd_cpc_sem_idd'] == 1
+
+
+def test_nidd_branco_zero(m, amb):
+    grava_rec(amb, monta(amb))
+    base = pd.read_excel(amb / 'idd.xlsx')
+    i = base.loc[base['Código da Área'] == 5, 'Nota Bruta - IDD'].idxmin()  # the area's minimum course: standardized IDD 0, band 1
+    assert base.loc[i, 'IDD (Contínuo)'] == 0 and base.loc[i, 'IDD (Faixa)'] == 1
+    curso = int(base.loc[i, 'Código do Curso'])
+    # only a blank with band 1 and a raw IDD is read as 0; a blank with band SC stays missing
+    idd = base.copy()
+    idd['IDD (Faixa)'] = idd['IDD (Faixa)'].astype(object)
+    idd.loc[i, 'IDD (Contínuo)'] = np.nan
+    idd.loc[i + 1, ['IDD (Contínuo)', 'IDD (Faixa)']] = [np.nan, 'SC']
+    idd.to_excel(amb / 'idd.xlsx', index=False)
+    d = m.le_idd(2023).set_index('curso')
+    assert d.loc[curso, 'nidd_pub'] == 0.0 and d.loc[curso, 'nidd_branco']
+    assert pd.isna(d.loc[curso + 1, 'nidd_pub']) and d['nidd_branco'].sum() == 1
+    # INEP exported the zero as a blank (2018): the reproduction confirms it
+    idd = base.copy(); idd.loc[i, 'IDD (Contínuo)'] = np.nan; idd.to_excel(amb / 'idd.xlsx', index=False)
+    s = m.serie(2023)
+    assert 'nidd_branco' not in s.columns
+    assert s.attrs['nidd_branco_zero'] == 1
+    assert s.loc[s.curso == curso, 'nidd_pub'].tolist() == [0.0] and s.loc[s.curso == curso, 'nidd_rep'].tolist() == [0.0]
+    r = m.verifica(s, 2023)
+    assert r['nidd_branco_zero'] == 1
+
+
+def test_nidd_cpc_sem_idd(m, amb):
+    grava_rec(amb, monta(amb, sem_idd=(103,)))  # course 103: no raw IDD, band SC, CPC computed with Enade at 0.55
+    idd = pd.read_excel(amb / 'idd.xlsx')
+    assert idd.loc[idd['Código do Curso'] == 103, 'IDD (Faixa)'].tolist() == ['SC']
+    cp = pd.read_excel(amb / 'cpc.xlsx')
+    i = cp.index[cp[' Código do Curso '] == 103]
+    assert cp.loc[i, 'Nota Padronizada - IDD'].isna().all()
+    cp.loc[i, 'Nota Padronizada - IDD'] = 0.0  # as in the 2022 CPC sheet
+    cp.to_excel(amb / 'cpc.xlsx', index=False)
+    s = m.serie(2023)
+    c = s.set_index('curso').loc[103]
+    assert pd.isna(c['nidd_pub']) and pd.isna(c['nidd_cpc'])
+    assert c['cpc_reproduz'] == True and abs(c['cpc_rep'] - c['cpc_pub']) <= m.TOL  # noqa: E712
+    assert c['cpc_novo'] == c['cpc_pub']
+    assert s.attrs['nidd_cpc_sem_idd'] == 1
+    r = m.verifica(s, 2023)
+    assert r['nidd_cpc_sem_idd'] == 1 and r['cpc_nao_reproduzidos'] == []
+
+
+def _alem_de_0001(p):
+    """A float c with 0.001 < |c - p| < 0.001 + 1e-15 (the smallest float step past 0.001)."""
+    c = p - 0.001
+    while abs(c - p) <= 0.001:
+        c = np.nextafter(c, -np.inf)
+    assert 0.001 < abs(c - p) < 0.001 + 1e-15
+    return c
+
+
+def test_epsilon(m, amb):
+    # 2019: CPC-sheet NIDD with 3 decimals against the IDD sheet's 4 differ by exactly 0.001 plus ~3e-16
+    grava_rec(amb, monta(amb))
+    s = m.serie(2023)
+    i, j, k = s.index[s['nidd_cpc'].notna()][:3]
+    s.loc[i, 'nidd_cpc'] = _alem_de_0001(s.loc[i, 'nidd_pub'])
+    s.loc[j, 'nidd_rep'] = _alem_de_0001(s.loc[j, 'nidd_pub'])
+    s.loc[k, 'cpc_rep'] = _alem_de_0001(s.loc[k, 'cpc_pub'])
+    m.verifica(s, 2023)
+    s.loc[i, 'nidd_cpc'] = s.loc[i, 'nidd_pub'] - 0.0011
+    with pytest.raises(m.ReproducaoFalhou, match='nidd_cpc'):
+        m.verifica(s, 2023)
+
+
+def test_tolerancia_por_area(m, amb):
+    # 2021: raw and standardized IDD published with 3 decimals; course 117 (area 6) off by 0.0015, course 103 (area 5) by 0.05
+    rec = monta(amb, casas_raw=3, casas_nidd=3, desvio={117: 0.0015, 103: 0.05})
+    grava_rec(amb, rec, 2021)
+    s = m.serie(2021)
+    st = s.attrs['status'].set_index('area')
+    raw = rec.loc[rec.area == 6, 'idd_antigo_todos']
+    z = (raw - raw.mean()) / raw.std(ddof=1)
+    a, b = raw[z.abs() <= 3].min(), raw[z.abs() <= 3].max()
+    assert st.loc[6, 'tol_nidd'] == pytest.approx(max(m.TOL, 0.5 * 10 ** -3 + 7.5 * 10 ** -3 / (b - a)))
+    assert m.TOL < st.loc[6, 'max_dif_nidd'] <= st.loc[6, 'tol_nidd']  # the flat 0.001 would have stopped the run
+    assert st.loc[6, 'nidd_ok'] and st.loc[6, 'entra'] and st.loc[6, 'estrita']
+    assert st.loc[5, 'max_dif_nidd'] == pytest.approx(0.05, abs=0.001) and st.loc[5, 'max_dif'] == 0
+    assert not st.loc[5, 'nidd_ok'] and not st.loc[5, 'entra'] and not st.loc[5, 'estrita']
+    assert s.loc[s.area == 6, 'area_entra'].all() and not s.loc[s.area == 5, 'area_entra'].any()
+    assert s.loc[s.area == 5, 'nidd_novo'].isna().all()
+    r = m.verifica(s, 2021)
+    assert r['areas_fora'] == [5]
+    assert m.TOL < r['max_dif_nidd_rep'] <= st.loc[6, 'tol_nidd']  # the excluded area is not in the check
+
+
+def test_faixa5_sem_nota(m, amb):
+    grava_rec(amb, monta(amb))
+    cp = pd.read_excel(amb / 'cpc.xlsx')
+    i = cp.index[cp[' Código do Curso '] == 109]  # standardized IDD 5 (area 5's maximum)
+    for k in ['nc', 'doutores', 'mestres', 'regime', 'infra', 'oport']:
+        cp.loc[i, COL_CPC[k]] = 4.5
+    cp.loc[i, COL_CPC['odp']] = 0.9  # an input at or below 0.945: the band-5 rule gives 4
+    ins, cpc = recalcula_cpc(cp, i)
+    assert (cpc >= 3.945).all() and (faixa_cpc(cpc, ins, 3) == 4).all()
+    cp.loc[i, 'CPC (Faixa)'] = 5  # published band 5 (2023)
+    cp.to_excel(amb / 'cpc.xlsx', index=False)
+    s = m.serie(2023)
+    c = s.set_index('curso').loc[109]
+    assert (c['faixa_cpc_pub'], c['faixa_cpc_rep'], c['faixa_cpc_novo']) == (5, 4, 4)
+    r = m.verifica(s, 2023)
+    assert r['faixa5_sem_regra'] == 1
+    # the same data in 2022 (rule of NT 4/2023 applies)
+    with pytest.raises(m.ReproducaoFalhou, match='faixa_cpc'):
+        m.verifica(s, 2022)
+    # any other mismatch still fails in 2023: published 4, computed 5
+    t = s.copy()
+    t.loc[t.curso == 109, ['faixa_cpc_pub', 'faixa_cpc_rep']] = [4, 5]
+    with pytest.raises(m.ReproducaoFalhou, match='faixa_cpc'):
+        m.verifica(t, 2023)
+
+
+def test_tau_min(m, amb):
+    rec = monta(amb)
+    rec.loc[rec.curso == 117, 'idd_novo'] += 0.04  # area 6 still enters (raw |dif| <= 0.05) but its cpc_novo moves
+    grava_rec(amb, rec)
+    s = m.serie(2023)
+    assert s.loc[s.area == 6, 'area_entra'].all()
+    assert (s['cpc_novo'] - s['cpc_pub']).abs()[s.area == 6].max() > m.TOL
+    par = pd.DataFrame({'ano': [2023, 2023, 2022], 'area': [5, 6, 5], 'cursos': 12, 'rho': 0.1, 'sigma': 9.0, 'tau': [1.5, 0.03, 0.03]})
+    par.to_csv(amb / '15_parametros.csv', sep=';', index=False)
+    r = m.verifica(s, 2023)
+    assert r['areas_tau_min'] == [6]
+    # with tau above TAU_MIN the area is validated, and fails
+    par.loc[1, 'tau'] = 0.06
+    par.to_csv(amb / '15_parametros.csv', sep=';', index=False)
+    with pytest.raises(m.ReproducaoFalhou, match='cpc_novo'):
+        m.verifica(s, 2023)
+
+
+def test_cli_grava_status(m, amb, capsys):
+    rec = monta(amb)
+    grava_rec(amb, rec); grava_rec(amb, rec, 2021)
+    m.principal(['2021', '2023'])
+    st = pd.read_csv(amb / '22_status_areas.csv', sep=';')
+    assert list(st.columns) == ['ano', 'area', 'cursos', 'ligados', 'max_dif', 'mediana_dif', 'entra', 'estrita',
+                                'tol_nidd', 'max_dif_nidd', 'nidd_ok']
+    assert st['ano'].tolist() == [2021, 2021, 2023, 2023] and st['nidd_ok'].all()
+    assert len(pd.read_csv(amb / '22_serie_corrigida.csv', sep=';')) == 48
+    rep = pd.read_csv(amb / '22_reproducao.csv', sep=';')
+    assert {'nidd_branco_zero', 'nidd_cpc_sem_idd', 'faixa5_sem_regra', 'areas_tau_min'} <= set(rep.columns)
+    out = capsys.readouterr().out
+    assert 'band 5 without the rule' in out and 'tau' in out
