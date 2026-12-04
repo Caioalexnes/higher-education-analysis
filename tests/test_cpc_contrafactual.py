@@ -488,7 +488,7 @@ def test_tolerancia_por_area(m, amb):
     raw = rec.loc[rec.area == 6, 'idd_antigo_todos']
     z = (raw - raw.mean()) / raw.std(ddof=1)
     a, b = raw[z.abs() <= 3].min(), raw[z.abs() <= 3].max()
-    assert st.loc[6, 'tol_nidd'] == pytest.approx(max(m.TOL, 0.5 * 10 ** -3 + 5 * 10 ** -3 / (b - a)))
+    assert st.loc[6, 'tol_nidd'] == pytest.approx(max(m.TOL, 10 ** -3 + 10 * 10 ** -3 / (b - a)))
     assert m.TOL < st.loc[6, 'max_dif_nidd'] <= st.loc[6, 'tol_nidd']  # the flat 0.001 would have stopped the run
     assert st.loc[6, 'nidd_ok'] and st.loc[6, 'entra'] and st.loc[6, 'estrita']
     assert st.loc[5, 'max_dif_nidd'] == pytest.approx(0.05, abs=0.001) and st.loc[5, 'max_dif'] == 0
@@ -498,6 +498,27 @@ def test_tolerancia_por_area(m, amb):
     r = m.verifica(s, 2021)
     assert r['areas_fora'] == [5]
     assert m.TOL < r['max_dif_nidd_rep'] <= st.loc[6, 'tol_nidd']  # the excluded area is not in the check
+
+
+def test_tolerancia_truncamento(m):
+    # 2021: INEP truncated the raw and the standardized IDD to 3 decimals. Each area: raw IDD at 3 decimals with b - a = 10,
+    # so tol_nidd = 10^-3 + 10 10^-3 / 10 = 0.002; published NIDD = reproduced truncated to 3 decimals, except course 3.
+    # With b - a = 10 the reproduced NIDD (x - a)/2 is a multiple of 0.0005, so the differences are too (0.0019 cannot occur).
+    linhas = []
+    for area, x3, pub3 in [(1, 3.001, 1.502), (2, 3.000, 1.502), (3, 3.001, 1.503), (4, 3.000, 1.55)]:
+        for i, x in enumerate([0.0, 2.0, x3, 5.0, 6.001, 10.0], start=1):
+            linhas.append(dict(curso=10 * area + i, area=area, idd_pub=x))
+    idd = pd.DataFrame(linhas)
+    rep = nota_padronizada(idd['idd_pub'], idd['area'])
+    idd['nidd_pub'] = np.trunc(rep * 1000) / 1000
+    for area, x3, pub3 in [(1, 3.001, 1.502), (2, 3.000, 1.502), (3, 3.001, 1.503), (4, 3.000, 1.55)]:
+        idd.loc[idd.curso == 10 * area + 3, 'nidd_pub'] = pub3
+    rec = pd.DataFrame({'curso': idd['curso'], 'idd_novo': np.nan, 'idd_antigo_todos': idd['idd_pub']})
+    st = m.status_areas(idd, rec, 2021).set_index('area')
+    assert st['tol_nidd'].tolist() == pytest.approx([0.002] * 4)
+    assert st['max_dif_nidd'].tolist() == pytest.approx([0.0015, 0.002, 0.0025, 0.05])
+    assert st['nidd_ok'].tolist() == [True, True, False, False]  # 0.002 is on the bound (EPS)
+    assert st['entra'].tolist() == [True, True, False, False] and st['estrita'].tolist() == [True, True, False, False]
 
 
 def test_faixa5_sem_nota(m, amb):

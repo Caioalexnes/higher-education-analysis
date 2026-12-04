@@ -3,7 +3,7 @@
 For each edition it reads the published IDD sheet and CPC sheet, re-standardizes the published raw IDD
 within area, recomputes the continuous CPC and the bands with the rules of indicadores.py, and checks
 them against the published values (tolerance TOL; for the standardized IDD, the area's tol_nidd, which
-allows for the rounding of the published raw IDD; every comparison with a margin EPS for float error).
+allows for the rounding or truncation of the published values; every comparison with a margin EPS for float error).
 If any check fails, nothing is written.
 It then substitutes the recomputed IDD (results/15_idd_cursos_<ano>.csv) into the CPC:
 cpc_novo = cpc_pub + 0.35 (nidd_novo - nidd_pub), only in area-editions whose recomputed raw IDD links
@@ -152,9 +152,10 @@ def _tol_nidd(x, k_nidd, k_raw):
 
     For non-outliers NIDD = 5 (x - a)/(b - a), with a, b the minimum and maximum raw IDD over |z| <= 3 (z with the
     unweighted mean and sd, ddof = 1). Its partials in a and b weigh (b - x)/(b - a) and (x - a)/(b - a), which sum
-    to 1, so to first order rounding moves NIDD by at most 5 (|dx| + max(|da|, |db|))/(b - a); with raw IDD rounded
-    to k_raw decimals (each error <= 0.5 10^-k_raw) that is 5 10^-k_raw/(b - a). Publishing NIDD at k_nidd decimals
-    adds 0.5 10^-k_nidd. TOL if fewer than 2 values or b == a."""
+    to 1, so to first order |dNIDD| <= 5 (|dx| + max(|da|, |db|))/(b - a) + |d published NIDD|. Each published value
+    is taken to be off by up to one unit of its last decimal, which covers rounding (half a unit) and truncation (a
+    full unit; INEP truncated the 2021 raw and standardized IDD to 3 decimals, toward zero):
+    tol_nidd = max(TOL, 10^-k_nidd + 10 10^-k_raw/(b - a)). TOL if fewer than 2 values or b == a."""
     v = x.dropna()
     if len(v) < 2:
         return TOL
@@ -164,7 +165,7 @@ def _tol_nidd(x, k_nidd, k_raw):
     dentro = v[((v - v.mean()) / sd).abs() <= 3]
     if len(dentro) == 0 or dentro.max() == dentro.min():
         return TOL
-    return max(TOL, 0.5 * 10.0 ** -k_nidd + 5 * 10.0 ** -k_raw / (dentro.max() - dentro.min()))
+    return max(TOL, 10.0 ** -k_nidd + 10 * 10.0 ** -k_raw / (dentro.max() - dentro.min()))
 
 
 def status_areas(idd, rec, ano):
