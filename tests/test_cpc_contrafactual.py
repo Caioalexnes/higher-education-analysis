@@ -208,9 +208,10 @@ def test_verifica_para(m, amb):
     grava_rec(amb, rec)
     base_idd = pd.read_excel(amb / 'idd.xlsx')
     base_cpc = pd.read_excel(amb / 'cpc.xlsx')
-    # 1. published nidd perturbed in the IDD sheet (and the CPC sheet, so only the standardization check can fail)
+    # 1. published nidd perturbed by the same amount in both sheets: only the nidd_rep check can fail
     p = base_idd.copy(); p.loc[3, 'IDD (Contínuo)'] += 0.002; p.to_excel(amb / 'idd.xlsx', index=False)
-    with pytest.raises(m.ReproducaoFalhou, match='2023'):
+    c = base_cpc.copy(); c.loc[3, 'Nota Padronizada - IDD'] += 0.002; c.to_excel(amb / 'cpc.xlsx', index=False)
+    with pytest.raises(m.ReproducaoFalhou, match='nidd_rep'):
         m.verifica(m.serie(2023), 2023)
     # 2. nidd differing between the IDD and CPC sheets
     base_idd.to_excel(amb / 'idd.xlsx', index=False)
@@ -250,3 +251,21 @@ def test_cli_grava(m, amb, capsys):
         assert (amb / n).exists()
     d = pd.read_csv(amb / '22_serie_corrigida.csv', sep=';')
     assert len(d) == 24
+
+
+def test_contagem_por_planilha(m, amb):
+    rec = monta(amb)
+    idd = pd.read_excel(amb / 'idd.xlsx'); cp = pd.read_excel(amb / 'cpc.xlsx')
+    # course 100 only in the CPC sheet, course 101 only in the IDD sheet (blank raw IDD, band SC)
+    idd = idd[idd['Código do Curso'] != 100]
+    cp = cp[cp[' Código do Curso '] != 101]
+    idd.to_excel(amb / 'idd.xlsx', index=False); cp.to_excel(amb / 'cpc.xlsx', index=False)
+    rec = rec[rec.curso != 100]
+    grava_rec(amb, rec)
+    s = m.serie(2023)
+    assert len(s) == 24
+    assert s.loc[s.curso == 100, 'categoria'].iloc[0] == 'Pública Federal'  # CPC-sheet values for a CPC-only course
+    assert s.loc[s.curso == 101, 'categoria'].iloc[0] == 'Pública Federal'  # fallback to the IDD sheet
+    assert s.loc[s.curso == 101, 'modalidade'].iloc[0] == 'presencial'
+    r = m.verifica(s, 2023)
+    assert r['cursos_idd_sem_cpc'] == 1 and r['cursos_cpc_sem_idd'] == 1

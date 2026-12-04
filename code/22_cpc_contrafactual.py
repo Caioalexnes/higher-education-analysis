@@ -156,7 +156,8 @@ def serie(ano):
     st = status_areas(idd, rec, ano)
     idd = idd.rename(columns={'area': 'area_idd', 'categoria': 'cat_idd', 'modalidade': 'mod_idd', 'participantes': 'part_idd'})
     cpc = cpc.rename(columns={'nidd': 'nidd_cpc'})
-    m = idd.merge(cpc, on='curso', how='outer').sort_values('curso').reset_index(drop=True)
+    m = idd.merge(cpc, on='curso', how='outer', indicator=True).sort_values('curso').reset_index(drop=True)
+    origem = m.pop('_merge')  # sheet membership: left_only = IDD sheet only, right_only = CPC sheet only
     rec = rec.drop_duplicates('curso').set_index('curso')
     m['ano'] = ano
     m['area'] = m['area'].fillna(m['area_idd']).astype('Int64')
@@ -193,7 +194,10 @@ def serie(ano):
     m['faixa_cpc_novo'] = ind.faixa_cpc(m['cpc_novo'], ins_novo, casas_cpc)
     for c in ['faixa_idd_novo', 'faixa_cpc_novo']:
         m[c] = m[c].where(m['area_entra'], pd.NA).astype('Int64')
-    return m[COLUNAS_SERIE]
+    out = m[COLUNAS_SERIE].copy()
+    out.attrs['cursos_idd_sem_cpc'] = int((origem == 'left_only').sum())
+    out.attrs['cursos_cpc_sem_idd'] = int((origem == 'right_only').sum())
+    return out
 
 
 def _dif(a, b):
@@ -231,7 +235,7 @@ def verifica(s, ano):
     mf = _bandas_dif(s['faixa_cpc_rep'], s['faixa_cpc_pub'])
     if mf.any():
         raise ReproducaoFalhou(f'{ano}: faixa_cpc differs from the published band; worst course {int(s.loc[mf.idxmax(), "curso"])}')
-    sel = s['area_entra'] & s['cpc_pub'].notna()
+    sel = s['area_entra'] & s['cpc_pub'].notna() & (s['idd_pub'].notna() | s['nidd_cpc'].isna())  # a CPC-only course with an IDD has no recomputed IDD
     d_novo = _dif(s['cpc_novo'], s['cpc_pub']).where(sel)
     if ano in ANOS_VALIDACAO:
         d_chk = d_novo.where(~sel | d_novo.notna(), np.inf)
@@ -246,8 +250,7 @@ def verifica(s, ano):
     mx = lambda x: x.max() if x.notna().any() else np.nan
     d_idd_novo = _dif(s['nidd_novo'], s['nidd_pub'])
     return dict(ano=ano, cursos=len(s), cursos_com_idd=int(s['idd_pub'].notna().sum()), cursos_com_cpc=int(s['cpc_pub'].notna().sum()),
-                cursos_idd_sem_cpc=int((s['idd_pub'].notna() & s['cpc_pub'].isna() & s['nidd_cpc'].isna()).sum()),
-                cursos_cpc_sem_idd=int((s['cpc_pub'].notna() & s['idd_pub'].isna() & s['nidd_pub'].isna()).sum()),
+                cursos_idd_sem_cpc=s.attrs.get('cursos_idd_sem_cpc', np.nan), cursos_cpc_sem_idd=s.attrs.get('cursos_cpc_sem_idd', np.nan),
                 max_dif_nidd_rep=mx(d_rep.replace(np.inf, np.nan)), mediana_dif_nidd_rep=med(d_rep.replace(np.inf, np.nan)),
                 max_dif_nidd_cpc=mx(d_cpc_idd), mediana_dif_nidd_cpc=med(d_cpc_idd),
                 max_dif_cpc_rep=mx(d_cpc), mediana_dif_cpc_rep=med(d_cpc),
