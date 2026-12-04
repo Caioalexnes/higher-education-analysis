@@ -6,6 +6,16 @@ The paper asks how much of the advantage of Brazilian federal universities in th
 
 All data are public. This repository contains the code, the intermediate results and the LaTeX source of the paper. The raw data must be downloaded from the official sources listed below.
 
+## Paper A: What the Old IDD Hid
+
+`paper/idd/paper_idd.tex` (draft, December 2026) asks how much the method INEP used until 2021 to compute the IDD changed the IDD bands and the preliminary course grades (CPC) of 2016-2021. Script 22 reproduces INEP's published standardized IDD, CPC and bands and recomputes them with the IDD definition in force since 2022; script 23 counts the band changes and evaluates the predictions registered in `docs/superpowers/specs/2026-12-04-artigo-a-idd-design.md` before the counts were computed. `paper/idd/implementation_notes.md` records every rule found while reproducing INEP's files, with dates and commits, and `paper/idd/refs_verificacao.csv` how each source was checked. To rebuild the paper after running scripts 15, 22 and 23:
+
+```
+cd paper/idd
+python build_idd.py
+xelatex paper_idd && bibtex paper_idd && xelatex paper_idd && xelatex paper_idd
+```
+
 ## Repository structure
 
 ```

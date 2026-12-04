@@ -29,7 +29,8 @@
 \maketitle
 
 \begin{abstract}
-\todo{Abstract (Task 9): question, data, method, main numbers in the main and the strict sample, the assumption of the counterfactual.}
+\singlespacing
+\noindent Until 2021, Brazil's official value-added indicator for undergraduate courses, the IDD, was computed as the part of each course's mean residual that the model did not attribute to the course. I recompute the IDD of every edition from 2016 to 2021 from INEP's student-level microdata, reproduce the published standardized IDD, the preliminary course grade (CPC) and their bands, and rebuild them with the definition INEP adopted in 2022, keeping every other input as published. In a random-intercept model the old indicator equals $(1-\lambda)$ times the course's mean residual and the new one $\lambda$ times it, where the reliability weight $\lambda$ rises with the number of graduates, so the old one compressed most the courses with most graduates. The reproduction holds in every field and edition but two, which are left out. With the current definition, the IDD band changes for 46\% of courses and the CPC band for 17\% of 38,042 course grades; 1,355 grades fall below 3, the threshold for an on-site visit at renewal and, for courses without a more recent visit grade, for new federal student loans, and 613 rise above it. The falls concentrate in the largest courses and in distance learning, while the smallest courses rise on net. In a strict sample of fields whose raw IDD is reproduced to 0.001 points (0.0015 in 2021), 1,283 grades fall and 575 rise. The counterfactual is mechanical: it holds every other input fixed and assumes that no one reacts.
 \end{abstract}
 
 \noindent\textbf{Keywords:} value added; higher education; accountability; course ratings; Brazil; Enade.\\
@@ -49,11 +50,11 @@ This paper asks how much the old definition changed the grades with which the Mi
 
 I recompute the IDD of every edition from INEP's student-level microdata with both definitions, reproduce the published values, and then rebuild each course's standardized IDD, CPC and bands with the current definition, keeping every other input as published. The recomputed raw IDD matches the published one in every field and edition except two, Biomedicine in 2019 and Portuguese language and literature in 2021, where INEP's published values cannot be obtained from its own data; in four other fields of 2021 it differs by small constant amounts, of at most 0.042 points. The two field-editions are left out of the counts, and the four fields are left out of a strict sample. The standardized IDD, the CPC and the bands are rebuilt from the published raw values to the precision with which they were published. Along the way, the reproduction uncovered how INEP actually published each edition (values truncated rather than rounded in 2021, zeros left blank in 2018, a zero standardized IDD for courses without an IDD in some CPC spreadsheets), and each of these is documented in the replication package.
 
-\todo{Results paragraph (Task 9): with the current definition, 6,348 of 38,042 course grades (16.7\%) of 2016--2021 change band; across the line of 3, 613 rise and 1,355 fall, so 742 more courses fall below the threshold of a visit; the falls concentrate in courses with 15 or more graduates with an Enem score (562 of 8,618 courses with 40 or more fall, 15 rise) and small courses rise on net; 191,330 graduates were in courses that would fall below 3; distance-learning courses lose more; federal and for-profit courses both lose on net (P1 not confirmed); the IDD band itself changes for 45.8\% of courses. Strict sample in the appendix.}
+With the current definition, the IDD band changes for 16,638 of 36,313 courses (46\%), and the CPC band for 6,348 of 38,042 course grades (17\%). Across the line of 3, 613 grades rise and 1,355 fall, so the share of course grades below the threshold for a visit rises from 8.8\% to 10.8\%. The courses that would fall had 191,330 graduates taking the exam, against 8,640 in those that would rise. The falls concentrate in large courses: among those with 40 or more graduates with an Enem score, 562 fall and 15 rise, while courses with up to 14 rise on net. Of the three registered predictions, two hold: distance-learning courses lose more grades per course than in-person ones, and the extreme IDD bands move from small to large courses. The third does not: federal courses, like for-profit ones, lose more grades than they gain at the line of 3, although their CPC rises on average. A strict sample gives the same picture.
 
 The paper contributes to the literature on value-added indicators used for accountability. \citet{kane2002} showed that school ratings based on imprecise measures misclassify small schools, whose averages are noisier. The old IDD made that problem worse in a way of its own. Its error came from the definition, not from sampling: it pushed large courses toward the middle of the distribution and left small ones where their noisy averages put them, so that 88\% of the courses in IDD bands 1 or 5 had 14 or fewer graduates with an Enem score. The estimated course intercept is a best linear unbiased predictor \citep{robinson1991}: it multiplies the course's average residual by a factor that falls as that average gets noisier, and the old definition kept exactly the part that this factor removes. \citet{guarino2015} show that value-added rankings of teachers depend on the estimator used. Here both definitions come from the same estimated model, one of them discards the course effect, and the grade built on it set the threshold for a visit. In higher education, \citet{cunha2014} show with data from Texas that differences between colleges shrink substantially once selection is accounted for. I hold the model fixed and change only the definition of the indicator, and still a sixth of the course grades change. For Brazil, the paper extends \citet{terhaar2021} from one edition and four fields to every edition and field from 2016 to 2021, and from the IDD band to the CPC, the grade that regulation uses.
 
-The counts of Section~\ref{sec:results} were registered before they were computed. The design of the paper, with three predictions and the exact rule for judging each, was committed to the public repository and pushed on 4 December 2026, before any counterfactual grade was computed; the recomputed raw IDD, in contrast, had already been computed and published for another paper. Section~\ref{sec:method} gives the timeline, and the results keep the registered counts apart from the exploratory ones.
+The main counts of Section~\ref{sec:results} were specified, and three of them predicted, before they were computed. The design of the paper, with the counts to report, three predictions and the exact rule for judging each, was committed to the public repository and pushed on 4 December 2026, before any counterfactual grade was computed; the recomputed raw IDD, in contrast, had already been computed and published for another paper. Section~\ref{sec:method} gives the timeline, and the results keep the registered predictions apart from the exploratory analyses.
 
 Section~\ref{sec:background} describes the IDD, the CPC and their regulatory use, and the literature. Section~\ref{sec:method} presents the data, the two definitions, the reproduction and the counterfactual. Section~\ref{sec:results} reports the results, Section~\ref{sec:discussion} discusses them and their limits, and Section~\ref{sec:conclusion} concludes.
 
@@ -79,7 +80,7 @@ A CPC that crosses the line of 3 therefore changes the rule that applies to the 
 
 \citet{terhaar2021} is the starting point. With the 2019 microdata, he reproduced the published IDD, showed that INEP's indicator subtracted the part of the score that the model attributes to the course, and compared it with the estimated intercept in four fields. The intercept was more reliable in split samples in all four fields, and with it many courses would have moved between the unsatisfactory IDD bands (1--2) and the satisfactory ones (3 or more): in civil engineering, 231 of 715 courses would have fallen and 4 would have risen. He did not recompute the CPC, other editions or the bands of every field, and he noted that the same flaw affected every edition after 2014 (p.~585). Other work on the IDD discusses its specification: \citet{fernandes2021} propose another specification of the model, for accounting courses.
 
-\todo{One paragraph on the international literature (Task 9 may move it): Kane and Staiger, Robinson, Guarino et al., Cunha and Miller, as in the contributions paragraph, with what each shows and how this case differs. Check that no claim goes beyond the abstracts read (refs\_verificacao.csv).}
+Outside Brazil, value added is used to rate schools, teachers and colleges, and the literature has shown that such ratings depend on the precision of each unit's estimate \citep{kane2002}, on the estimator \citep{guarino2015} and on how selection is handled \citep{cunha2014}. The estimated course intercept is the best linear unbiased predictor of the course effect \citep{robinson1991}, and equation~\eqref{eq:blup} shows how it shrinks each course's average toward the mean; that shrinkage is what separates the two definitions of the IDD. Apart from \citet{terhaar2021}, I know of no study of an official indicator whose definition discarded the unit's own effect.
 
 %======================================================================
 \section{Data and method}\label{sec:method}
@@ -135,22 +136,100 @@ The timeline is as follows. On 16 November 2026 I recomputed the raw IDD of 2016
 \item[P2.] The net balance per course is more negative in distance learning than in in-person courses.
 \item[P3.] Under the old definition, IDD bands 1 and 5 are more frequent among courses with 1--14 graduates with an Enem score than among those with 40 or more; under the current definition, the opposite.
 \end{itemize}
-P3 follows from the dispersion by size already known and is not an independent prediction. The counts are pooled over 2016--2021, in courses, and the sign of each count decides. Each rule found during the reproduction, listed above, was committed before the counts were computed. The last one, the tolerance for the truncated values of 2021, followed a run in which the checks excluded 29 of the 30 fields of 2021; that run wrote a counterfactual series that was not used or committed, and no count came from it. The diagnosis, the dates and the commits of every rule are in the implementation notes of the replication package. Section~\ref{sec:results} reports the three registered counts first and everything else as exploratory.
+P3 follows from the dispersion by size already known and is not an independent prediction. The counts are pooled over 2016--2021, in courses, and the sign of each count decides. Each rule found during the reproduction, listed above, was committed before the counts were computed. The last one, the tolerance for the truncated values of 2021, followed a run in which the checks excluded 29 of the 30 fields of 2021; that run wrote a counterfactual series that was not used or committed, and no count came from it. The diagnosis, the dates and the commits of every rule are in the implementation notes of the replication package. Section~\ref{sec:results} reports the three predictions first; the other counts were specified in the design without a prediction, and the analyses that explain them are exploratory.
 
 %======================================================================
 \section{Results}\label{sec:results}
 %======================================================================
-\todo{Task 9.}
+
+\subsection{Reproduction}
+
+Table~\ref{tab:repro} reports the reproduction. In every edition, the standardized IDD and the CPC rebuilt from the published inputs match the published values to within 0.0009 points, except the standardized IDD of 2021, which INEP truncated and which matches to within 0.0018, inside the bound implied by the truncation. Every published IDD band and CPC band is reproduced, except the 15 band-5 grades of 2023 described in Section~\ref{sec:method}. The CPC of a few courses cannot be rebuilt because an input other than the IDD is missing (one in 2019, three in 2021, nine in 2023); they are left out of the counts. In 2022 and 2023, where the published IDD already follows the current definition, the CPC recomputed with my recomputed IDD equals the published one to within 0.0004 points, which is the check that the counterfactual changes nothing but the definition.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Reproduction of the published values, by edition}\label{tab:repro}
+\resizebox{\linewidth}{!}{\input{tables/tab_reproducao}}
+\begin{minipage}{\linewidth}\vspace{0.4em}\scriptsize
+\textit{Notes:} Courses with IDD: courses with a published raw IDD. Max $|\Delta|$: largest absolute difference between the value rebuilt from the published inputs and the published value, for the standardized IDD and for the continuous CPC. CPC, current IDD: largest difference between the CPC recomputed with the IDD recomputed from the microdata and the published CPC, only in 2022 and 2023, whose published IDD already follows the current definition (in 2023, one field with $\tau=0.03$ is left out of this check). CPCs not reproduced: courses whose published CPC cannot be rebuilt because an input other than the IDD is missing; they are left out of the counts. Areas out: field-editions left out of the counts (Section~\ref{sec:method}). \textit{Sources:} INEP, IDD microdata and IDD and CPC spreadsheets, 2016--2023; author's calculations.
+\end{minipage}
+\end{table}
+
+\subsection{The registered predictions}
+
+The three registered counts come first. P1 does not hold. Among the 7,591 federal course grades, 46 rise across the line of 3 and 155 fall, a net balance of $-109$; among the 13,936 for-profit grades, 298 rise and 603 fall, $-305$ (Table~\ref{tab:cross}). The prediction required a positive balance for federal courses, and it is negative. P2 holds: the net balance is $-3.9$ per 100 distance-learning course grades and $-1.8$ per 100 in-person ones. P3 holds: under the old definition, 20.6\% of the courses with up to 14 graduates with an Enem score were in IDD bands 1 or 5, against 0.5\% of those with 40 or more; under the current definition, 8.4\% against 14.1\% (Table~\ref{tab:idd}). As said in Section~\ref{sec:method}, P3 was expected from what was already known. The counts that follow were specified in the design without a prediction; the standard deviations in Section~4.3, the decomposition at the end of Section~4.4 and the mean changes in Section~4.5 are exploratory.
+
+\subsection{How the old definition compressed large courses}
+
+Figure~\ref{fig:funnel} shows the mechanism in 2019. Under the old definition, the standardized IDD of courses with many graduates is squeezed into the middle of the scale, and the extremes belong to courses with a handful of graduates. Under the current definition, the spread no longer falls with size: large courses reach both ends, and small courses move toward the middle. Across 2016--2021, the standard deviation of the standardized IDD among courses with 40 or more graduates with an Enem score rises from 0.38 to 1.00, and among those with up to 14 it falls from 1.16 to 0.84.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig_funil.pdf}
+\caption{Standardized IDD of the courses of 2019 against the number of graduates with an Enem score (log scale). Left: as published, with the definition in force until 2021. Right: with the current definition, recomputed from the microdata. Courses of the fields that enter the counts.}\label{fig:funnel}
+\end{figure}
+
+The IDD band changes for 16,638 of 36,313 courses, 46\% (Table~\ref{tab:idd}). Of the 21,810 courses published in band 3, 4,517 move to band 2 and 4,037 to band 4. The extreme bands grow: band 1 goes from 1,420 to 1,859 courses and band 5 from 1,743 to 2,268, and their members change, from mostly small courses to courses of every size. Across the line of 3 of the IDD band, 1,773 courses rise and 5,200 fall. In 2019 the same counts reproduce those of \citet{terhaar2021} for the four fields he studied: 9 rise and 33 fall in medicine and 4 rise and 231 fall in civil engineering, as in his Table~1, and 18 and 17 in veterinary medicine and 24 and 9 in dentistry, against his 18 and 16 and 25 and 9.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{IDD bands of 2016--2021, as published and with the current definition}\label{tab:idd}
+\input{tables/tab_faixas_idd}
+\begin{minipage}{\linewidth}\vspace{0.4em}\scriptsize
+\textit{Notes:} Courses with a published IDD band in the fields that enter the counts, editions 2016--2021 pooled. Rows: band as published; columns: band with the current definition. The course set differs from that of Tables~\ref{tab:cpc} and~\ref{tab:cross}, which require a reproduced CPC. Bottom panel: share of courses in IDD band 1 or 5, by number of graduates with an Enem score. \textit{Sources:} INEP, IDD microdata and IDD spreadsheets; author's calculations.
+\end{minipage}
+\end{table}
+
+\subsection{The CPC and the line of 3}
+
+The CPC band changes for 6,348 of the 38,042 course grades of 2016--2021, 17\% (Table~\ref{tab:cpc}). Most changes are of one band in either direction, and they reach both ends of the scale: 828 grades move from 4 to 5 and 356 from 5 to 4. At the line that matters for regulation, 1,355 grades fall from band 3 to band 2 and 613 rise from band 2 to 3 or more. The number of grades below 3 grows from 3,364 to 4,106. The share of changes is similar in every edition, between 15.4\% and 17.5\%, and every edition has more falls than rises (Appendix Table~\ref{tab:a_ed}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{CPC bands of 2016--2021, as published and with the current IDD definition}\label{tab:cpc}
+\input{tables/tab_transicao_cpc}
+\begin{minipage}{\linewidth}\vspace{0.4em}\scriptsize
+\textit{Notes:} Course grades with a reproduced CPC in the fields that enter the counts, editions 2016--2021 pooled. Rows: band as published; columns: band with the IDD recomputed with the current definition, all other inputs as published. \textit{Sources:} INEP, IDD microdata and CPC spreadsheets; author's calculations.
+\end{minipage}
+\end{table}
+
+Why do more grades fall than rise, when the average change is nil ($-0.001$ points)? Two facts explain it. First, the CPC spreads: its standard deviation rises from 0.61 to 0.66, because the new standardized IDD is more dispersed (standard deviation 0.94 against 0.82) and agrees more with the other inputs (its correlation with the rest of the CPC rises from 0.35 to 0.46). Second, the line of 3 sits in the lower tail, where courses are denser just above the line than just below it: 2,117 grades lie within 0.2 points above it and 1,450 within 0.2 points below. Courses in band 3 lose 0.037 points on average and courses below the line gain 0.042, but the former are almost six times as many.
+
+\subsection{Who was affected}
+
+Table~\ref{tab:cross} shows who crosses the line. Size dominates. Among course grades with 40 or more graduates with an Enem score, 22.7\% change band, 562 fall below 3 and 15 rise; among those with up to 14, 538 rise and 161 fall. The first group is where the old definition hid the most, in both directions, and the line of 3 catches the downward half. Weighted by the graduates who took the exam, the falls dominate even more: 191,330 graduates were in courses that would fall below 3 and 8,640 in courses that would rise, 163,201 of the former in courses with 40 or more graduates with an Enem score.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Course grades whose CPC changes band and crosses the line of 3, 2016--2021}\label{tab:cross}
+\resizebox{\linewidth}{!}{\input{tables/tab_cruzamentos}}
+\begin{minipage}{\linewidth}\vspace{0.4em}\scriptsize
+\textit{Notes:} Course grades with a reproduced CPC in the fields that enter the counts, editions 2016--2021 pooled. Cross 3 up: from band 1 or 2 to band 3 or more; cross 3 down: the reverse. Net per 100 courses: net balance divided by the number of course grades of the group. Graduates: participants in the exam in the courses that cross. Size bands by the number of graduates with a recovered Enem score; the 425 grades of courses without such graduates have no IDD, do not change and are not in the size rows. \textit{Sources:} INEP, IDD microdata and CPC spreadsheets; author's calculations.
+\end{minipage}
+\end{table}
+
+Every administrative category loses on net. Apart from the 132 special courses, the losses are smallest, per course, among federal courses ($-1.4$ per 100) and private non-profit and community ones ($-1.6$), and largest among state and municipal ($-2.8$) and for-profit courses ($-2.2$). Public courses are the only categories whose CPC rises on average (federal by 0.043 points, state and municipal by 0.014, against $-0.027$ for for-profit courses): most federal courses sit in band 4, far from the line, and those near it move in both directions. In graduates, the difference between sectors is large: 171,954 graduates of private courses would have been in courses falling below 3, against 18,887 in public ones. Distance learning stands out: only 125 distance-learning course grades fall, but they had 114,088 graduates taking the exam, because the courses are very large.
+
+For FIES, the relevant count is that of private courses: 1,004 private course grades fall below 3 and 500 rise. How many of them would have changed a course's eligibility depends on whether the course had a more recent grade from a visit, which I cannot observe. The strict sample, which leaves out the four fields of 2021 whose raw IDD differs slightly from the published one, gives the same picture: 1,283 grades fall and 575 rise; federal and for-profit courses both lose on net ($-101$ and $-289$); distance learning loses more per course ($-3.9$ against $-1.9$ per 100); and courses with 40 or more graduates with an Enem score lose 517 on net while those with up to 14 gain 349 (Appendix Table~\ref{tab:a_strict}).
 
 %======================================================================
 \section{Discussion and limitations}\label{sec:discussion}
 %======================================================================
-\todo{Task 9.}
+
+The old definition made the IDD of a large course almost uninformative. Between 2016 and 2021, only 0.5\% of the courses with 40 or more graduates with an Enem score received IDD band 1 or 5; under the current definition, 14.1\% would have. A large course could hardly receive a low IDD whatever it added, nor a high one, and its CPC rested on the other inputs. With the current definition, 742 more course grades would have been below 3, and most of the graduates in the courses that would have fallen were in large private courses and in distance learning. Under the rule that a grade below 3 calls for an on-site visit at renewal, the courses that the old definition kept above the line had, under the current definition, a low IDD (1,275 of the 1,355 are in IDD band 1 or 2), and most of their graduates were in large courses. Whether they would in fact have been visited, and what a visit would have found, the paper cannot say.
+
+The current definition has a cost of its own. It shrinks the estimate of a small course toward the field mean, which is the right answer to noise but means that a small course with a truly low value added receives a middling IDD. Courses with up to 14 graduates with an Enem score gain on net (538 rise across the line of 3 and 161 fall). Shrinkage trades the noise of small courses for a pull toward the mean; it does not remove their error. The IDD of a small course says little either way, and a grade that hides how little it says invites more trust than it deserves.
+
+The paper does not say which courses are good. The IDD, under either definition, controls only for the Enem scores of the graduates who took both exams; differences in effort, study time or the share of students who reach graduation are not netted out, and the paper inherits those limits. The counterfactual is mechanical: it assumes the same courses, the same graduates and no reaction, and it says nothing about the decisions that institutions, students or the Ministry would have taken. The counts carry no sampling error because they cover every course with a grade, but each course's IDD is an estimate, and courses near a band limit could fall on either side under small changes in the data. Two field-editions, Biomedicine in 2019 and Portuguese language and literature in 2021, are left out because INEP's published values cannot be obtained from its own data, and the editions of 2014 and 2015 cannot be recomputed. The paper does not recompute the institutional index (IGC), and the band rule of 2023, a validation edition only, could not be confirmed in a technical note. FIES eligibility depends on the grade of a visit when one exists, so the counts of private courses crossing the line are an upper bound on the courses whose eligibility would have changed.
+
+Three changes follow. First, INEP can recompute the IDD and the CPC of 2016--2021 with the current definition from its own microdata, as done here; the recomputed series is part of this paper's replication package. Second, the IDD and the CPC should be published with their standard errors or intervals, so that a course near a band limit is not treated as different from one just across it. Third, the published spreadsheets should state their precision and conventions: values truncated rather than rounded, zeros left blank and a zero IDD for courses without one were all found only by reproducing the published values.
 
 %======================================================================
 \section{Conclusion}\label{sec:conclusion}
 %======================================================================
-\todo{Task 9.}
+
+Until 2021, Brazil's value-added indicator for undergraduate courses was defined as the part of each course's performance that its own model did not attribute to the course. The error was not random. It took from each course a share of its value added that grew with the number of graduates, so the courses with the most information were the ones the indicator could least distinguish. Recomputed with the definition INEP adopted in 2022, the IDD band of almost half the courses of 2016--2021 changes, and so does the CPC of one course grade in six. At the line of 3, which decides whether a course is visited at renewal, 1,355 grades fall and 613 rise, and every administrative category, federal courses included, loses on net; by number of graduates, the falls concentrate in large courses, in distance learning and in the private sector. In a strict sample of fields whose raw IDD is reproduced to 0.001 points, 1,283 grades fall and 575 rise. These counts hold every other input as published and assume that no one reacts; they describe the grades INEP would have published, not the quality of the courses. Measuring value added was the right idea. Until 2021, the official measure subtracted it.
+
 
 \section*{Data and code availability}
 All data are public. The code, the intermediate results and the instructions to reproduce every table and figure are maintained at \url{https://github.com/Caioalexnes/higher-education-analysis} and archived on Zenodo (\url{https://doi.org/10.5281/zenodo.24328157}); copies of the public data files, with their original addresses and checksums, are archived in a separate record (\url{https://doi.org/10.5281/zenodo.24328003}). The versions with the scripts, results and data files of this paper will be archived there at its release.
@@ -163,5 +242,55 @@ The author reports no competing interests.
 
 \bibliographystyle{plainnat}
 \bibliography{../refs}
+
+\clearpage
+\appendix
+\renewcommand{\thetable}{A\arabic{table}}
+\renewcommand{\thefigure}{A\arabic{figure}}
+\setcounter{table}{0}
+\setcounter{figure}{0}
+\section*{Appendix}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{CPC band changes by edition}\label{tab:a_ed}
+\input{tables/tab_a_transicao_por_edicao}
+\begin{minipage}{\linewidth}\vspace{0.4em}\scriptsize
+\textit{Notes:} As in Table~\ref{tab:cross}, by edition. \textit{Sources:} as in Table~\ref{tab:cross}.
+\end{minipage}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Course grades whose CPC crosses the line of 3, by six size bands}\label{tab:a_sd}
+\resizebox{\linewidth}{!}{\input{tables/tab_a_tamanho_sd}}
+\begin{minipage}{\linewidth}\vspace{0.4em}\scriptsize
+\textit{Notes:} As in Table~\ref{tab:cross}, with six bands of the number of graduates with an Enem score. Courses without graduates with an Enem score have no IDD and do not change. \textit{Sources:} as in Table~\ref{tab:cross}.
+\end{minipage}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Strict sample: course grades whose CPC crosses the line of 3}\label{tab:a_strict}
+\resizebox{\linewidth}{!}{\input{tables/tab_a_estrita}}
+\begin{minipage}{\linewidth}\vspace{0.4em}\scriptsize
+\textit{Notes:} As in Table~\ref{tab:cross}, in the fields whose recomputed raw IDD differs from the published one by at most 0.001 points (0.0015 in 2021). \textit{Sources:} as in Table~\ref{tab:cross}.
+\end{minipage}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Estimated model, by edition}\label{tab:a_par}
+\input{tables/tab_a_parametros}
+\begin{minipage}{\linewidth}\vspace{0.4em}\scriptsize
+\textit{Notes:} Model~\eqref{eq:model} estimated by restricted maximum likelihood in each field. Areas: fields; Excluded: graduates left out of the second estimation as outliers. $\tau$: standard deviation of the course intercepts; $\sigma$: standard deviation of the graduate-level residual, both in Enade points; median and range across fields. The 2023 minimum of $\tau$ (0.03) is the field left out of the validation check. \textit{Sources:} INEP, IDD microdata; author's calculations.
+\end{minipage}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig_a_funil_edicoes.pdf}
+\caption{Standardized IDD against the number of graduates with an Enem score (log scale), every edition of 2016--2021. Left: as published; right: with the current definition. Courses of the fields that enter the counts.}\label{fig:a_funnel}
+\end{figure}
 
 \end{document}
