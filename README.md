@@ -8,7 +8,7 @@ All data are public. This repository contains the code, the intermediate results
 
 ## Paper A: What the Old IDD Hid
 
-`paper/idd/paper_idd.tex` (draft, December 2026) asks how much the method INEP used until 2021 to compute the IDD changed the IDD bands and the preliminary course grades (CPC) of 2016-2021. Script 22 reproduces INEP's published standardized IDD, CPC and bands and recomputes them with the IDD definition in force since 2022; script 23 counts the band changes and evaluates the predictions registered in `docs/superpowers/specs/2026-12-04-artigo-a-idd-design.md` before the counts were computed. `paper/idd/implementation_notes.md` records every rule found while reproducing INEP's files, with dates and commits, and `paper/idd/refs_verificacao.csv` how each source was checked. To rebuild the paper after running scripts 15, 22 and 23:
+`paper/idd/paper_idd.tex` (draft, December 2026) asks how much the method INEP used until 2021 to compute the IDD changed the IDD bands and the preliminary course grades (CPC) of 2016-2021. Script 22 reproduces INEP's published standardized IDD, CPC and bands and recomputes them with the IDD definition in force since 2022; script 23 counts the band changes and evaluates the predictions registered in `docs/superpowers/specs/2026-12-04-artigo-a-idd-design.md` before the counts were computed; script 24 computes the descriptive and exploratory numbers of the paper that no table shows (`results/24_exploratorio.csv`, one row per number, with the section where it is printed). `paper/idd/implementation_notes.md` records every rule found while reproducing INEP's files, with dates and commits, and `paper/idd/refs_verificacao.csv` how each source was checked. To rebuild the paper after running scripts 15, 22, 23 and 24:
 
 ```
 cd paper/idd
@@ -19,19 +19,22 @@ xelatex paper_idd && bibtex paper_idd && xelatex paper_idd && xelatex paper_idd
 ## Repository structure
 
 ```
-code/        Python scripts 01-20 and config.py
-results/     CSV outputs of the scripts (the inputs of the paper's tables and figures)
+code/        Python scripts 01-24 and the modules config.py, indicadores.py and contagens.py
+results/     CSV outputs of the scripts (the inputs of the papers' tables and figures)
+tests/       tests of scripts 22-24 and their modules (pytest)
 paper/       paper.tex, refs.bib, build_tables.py, tables/, figures/, paper.pdf
+paper/idd/   paper A: paper_idd.tex, build_idd.py, tables/, figures/, paper_idd.pdf, implementation notes, source checks
 ```
 
 ## Requirements
 
-- Python 3.10 or later, with `numpy`, `pandas`, `openpyxl`, `xlrd` (for the 2015 `.xls` spreadsheet) and `matplotlib`.
-- To compile the paper: XeLaTeX with `fontspec` and the TeX Gyre Pagella font, `natbib` and BibTeX.
+- Python 3.10 or later, with `numpy`, `pandas`, `openpyxl`, `xlrd` (for the `.xls` spreadsheets: CPC 2015 and CPC 2016) and `matplotlib`; `pytest` to run the tests.
+- To compile the papers: XeLaTeX with `fontspec`, `natbib` and BibTeX, and the TeX Gyre Pagella font (`paper.tex`) or TeX Gyre Termes (`paper_efp.tex` and paper A).
+- Versions used for paper A (author's computer, 04/12/2026): Python 3.10.12, pandas 2.3.3, numpy 2.2.6, openpyxl 3.1.5, xlrd 2.0.2, scipy 1.15.3, matplotlib 3.10.9.
 
 ## Data
 
-Copies of all the files below, except the CAPES file of graduate students, are archived at https://doi.org/10.5281/zenodo.24328003, with their original addresses and checksums. Place the files below in one folder and set the environment variable `DADOS` to that folder (default: the folder that contains this repository). Additional folders can be given in `DADOS_EXTRA`, separated by `:` on Linux and macOS or `;` on Windows.
+Copies of the files below, except the CAPES file of graduate students and the seven CPC spreadsheets of 2016 to 2023 used by paper A, are archived at https://doi.org/10.5281/zenodo.24328003, with their original addresses and checksums. The CPC spreadsheets are not in that record yet: download them from the INEP addresses in the table and check them against [`DATA_SHA256SUMS.txt`](DATA_SHA256SUMS.txt). Place the files below in one folder and set the environment variable `DADOS` to that folder (default: the folder that contains this repository). Additional folders can be given in `DADOS_EXTRA`, separated by `:` on Linux and macOS or `;` on Windows.
 
 | File | Source |
 |---|---|
@@ -79,12 +82,15 @@ python 21_robustez.py microdados
 python 21_robustez.py areas
 ```
 
-Paper A (`paper/idd/`) adds two scripts, run after script 15; script 22 also needs the CPC spreadsheets listed above, and both are covered by the tests in `tests/` (`python -m pytest tests`):
+Paper A (`paper/idd/`) adds three scripts, run after script 15; script 22 also needs the CPC spreadsheets listed above, and all three are covered by the tests in `tests/` (`python -m pytest tests`, from the repository root):
 
 ```
 python 22_cpc_contrafactual.py
 python 23_contagens.py
+python 24_exploratorio.py
 ```
+
+Script 22 stops, and writes nothing, if any reproduction check fails or if the field-editions left out of the counts, or out of the strict sample only, differ from the expected ones (constants `AREAS_FORA_ESPERADAS` and `AREAS_FORA_ESTRITA_ESPERADAS`). It accepts editions as arguments (for example `python 22_cpc_contrafactual.py 2021`), but then rewrites `results/22_*` with those editions only; scripts 23 and 24 stop if any of the editions 2016, 2017, 2018, 2019 and 2021 is missing, so run script 22 again without arguments before them.
 
 Script 12 accepts editions as arguments (for example `python 12_serie_historica.py 2022 2023`) and merges them into the existing output; script 13 does the same. The number of bootstrap replications is set by the environment variable `B` in scripts 12, 13, 15 and 21 (default 1,000, as in the paper; `B=0` skips the intervals in scripts 13 and 15). Script 14 is superseded by script 15 and need not be run. Script 15 reads the IDD microdata of 2016 to 2023 (extracted archives or zip files anywhere under `DADOS`) and also uses `B`. Script 18 reads the Sinopses Estatísticas extracted in folders named `sinopse_educacao_superior_<year>`. Script 19 reads the IDD microdata of 2022 and 2023 and the Enem 2018 microdata (zip or extracted CSV). Script 21 runs in three parts, given as an argument, and needs the outputs of script 15. All bootstrap intervals resample institutions (all courses of an institution together), separately for the federal group and the comparison group, with 1,000 replications in every script; the increase between the first and last edition of each group of areas (script 21) resamples institutions jointly across the two editions. A full run of scripts 12, 13 and 15 takes a few minutes; scripts 12, 13 and 15 accept editions as arguments so that the run can be split.
 
@@ -114,7 +120,7 @@ xelatex paper && bibtex paper && xelatex paper && xelatex paper
 | `12_serie_historica.py` | Within-area gaps in every edition with course-level IDD, 2014-2023 | Tables 2 and 8 |
 | `13_metodo_idd.py` | Dispersion of the IDD and federal gaps by course size, every edition | Table 9 |
 | `14_reconstrucao_idd.py` | Approximate conversion of the 2014-2021 IDD to the current method from course-level data; superseded by script 15 | No |
-| `15_idd_microdados.py` | Recomputes the IDD of each edition from INEP's student-level IDD microdata with both the old and the current definitions, checks them against the published values (they match exactly) and computes the federal gaps | Table 10, Figure 3 |
+| `15_idd_microdados.py` | Recomputes the IDD of each edition from INEP's student-level IDD microdata with both the old and the current definitions, checks them against the published values (they match to within 0.001 points, except in Biomedicine 2019, off by up to 1.73 points, and in five fields of 2021 with small constant offsets of up to 0.042 points; see paper A, Section 3.3) and computes the federal gaps | Table 10, Figure 3 |
 | `16_tempo_conclusao.py` | Years between entry and the Enade exam, federal and for-profit graduates of the same area, Enade 2019 and 2023 | No (companion essay) |
 | `17_cenarios_custo.py` | Federal current cost per student (with and without university hospitals and the research discount) against median in-person private tuition (with and without taxes on revenue), per year and per graduate, 2024 | Section 7 and Table A3 |
 | `18_evasao_sinopse.py` | Annual share of severed and suspended enrollments and enrollments per graduate, in-person undergraduate courses of federal universities and private for-profit institutions, 2015-2018 and 2024 (INEP Sinopses Estatísticas, table 7.2) | No (companion essay) |
@@ -122,7 +128,8 @@ xelatex paper && bibtex paper && xelatex paper && xelatex paper
 | `20_custo_hu.py` | Cost and value added among federal universities adding each university's own hospital budget units at 35% and 100%, unweighted and weighted by graduates | Section 6.5 and Table 11 (panel B) |
 | `21_robustez.py` | Robustness of the federal gaps: in-person courses only, value added without shrinkage, Enem coefficients estimated within courses, raw score of the graduates with an Enem score, and areas common to every edition of each group of areas, with all courses and with in-person courses only | Tables A1 and A2, Sections 6.3 and 6.4 |
 | `22_cpc_contrafactual.py` | Paper A: reproduces INEP's standardized IDD, IDD band, continuous CPC and CPC band of every edition from the published spreadsheets, stops if any check fails, and recomputes the IDD bands and the CPC of 2016-2021 with the IDD definition in force since 2022 (uses `indicadores.py`) | Paper A |
-| `23_contagens.py` | Paper A: band transitions, courses crossing the CPC 3 line by size, category, sector and mode, and the registered predictions P1-P3 (uses `contagens.py`) | Paper A |
+| `23_contagens.py` | Paper A: band transitions, courses crossing the 3 line of the CPC band and of the IDD band by size, category, sector and mode, and the registered predictions P1-P3 (uses `contagens.py`) | Paper A |
+| `24_exploratorio.py` | Paper A: the descriptive and exploratory numbers that no table shows (reliability weights by size, effect of the excluded graduates, the two field-editions out, standard deviations, the comparison with ter Haar (2021), mean changes of the CPC, linkage counts), one row per number with the section where it is printed | Paper A, Sections 1 and 3-5 |
 
 The comparisons by category in scripts 02 and 06 subtract national means of area deviations and are superseded by the within-area comparison of script 10, which the paper uses.
 
@@ -154,7 +161,7 @@ Code comments, variable names and output columns follow INEP's Portuguese termin
 
 ## Use of generative AI
 
-The code and the text of the paper were produced with the assistance of a generative AI system (Claude, Anthropic), under the author's direction. The declaration at the end of the paper describes what the AI system did and what the author did. Every number in the paper can be reproduced from the public data with the code in this repository.
+The code and the text of the paper were produced with the assistance of a generative AI system (Claude, Anthropic), under the author's direction. The declaration at the end of the paper describes what the AI system did and what the author did. Every number in the papers can be reproduced from the public data with the code in this repository; in paper A, the numbers that no table shows are written by script 24 to `results/24_exploratorio.csv`.
 
 ## Citation
 
