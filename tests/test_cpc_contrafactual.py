@@ -147,6 +147,40 @@ def test_le_cpc_layout_2016(m, amb, monkeypatch):
     assert d['categoria'].tolist() == ['Pública Federal'] * 3
 
 
+def test_le_cpc_csv_2018(m, amb, monkeypatch):
+    cab = ['Ano', 'Código da IES', 'Nome da IES', 'Sigla da IES', 'Organização Acadêmica', 'Categoria Administrativa', 'Código do Curso',
+           'Código da Área', 'Área de Avaliação', 'Modalidade de Ensino', 'Código do Município', 'Município do Curso', 'Sigla da UF',
+           'Nº de Concluintes Inscritos', 'Nº de Concluintes Participantes', 'Nota Bruta - FG', 'Nota Padronizada - FG', 'Nota Bruta - CE',
+           'Nota Padronizada - CE', 'Conceito Enade (Contínuo)', 'Concluintes participantes com nota no Enem',
+           'Proporção de concluintes participantes com nota no Enem', 'Nota Bruta - IDD', 'Nota Padronizada - IDD',
+           'Nota Bruta - Organização Didático-Pedagógica', 'Nota Padronizada - Organização Didático-Pedagógica',
+           'Nota Bruta - Infraestrutura e Instalações Físicas', 'Nota Padronizada - Infraestrutura e Instalações Físicas',
+           'Nota Bruta - Oportunidade de Ampliação da Formação', 'Nota Padronizada - Oportunidade de Ampliação da Formação',
+           'Nota Bruta - Mestres', 'Nota Padronizada - Mestres', 'Nota Bruta - Doutores', 'Nota Padronizada - Doutores',
+           'Nota Bruta - Regime de Trabalho', 'Nota Padronizada - Regime de Trabalho', 'CPC (Contínuo)', 'CPC (Faixa)']
+    def linha(curso, modal, nc, idd, cpc, faixa):
+        v = ['2018', '1', 'UNIVERSIDADE FEDERAL DE MATO GROSSO', 'UFMT', 'Universidade', 'Pública Federal', str(curso), '2', 'DIREITO', modal,
+             '5103403', 'CUIABA', 'MT', '82', '72', '68,40972', '4,73046', '50,31806', '4,02107', nc, '68', '0,94444', '-1,20286', idd,
+             '4,00294', '0,86503', '3,87777', '1,22725', '4,15202', '2,48336', '0,97872', '4,85607', '0,82979', '4,33752', '1', '5', cpc, faixa]
+        assert len(v) == len(cab)
+        return ';'.join(v)
+    corpo = [';'.join(cab), linha(1, 'Educação Presencial', '4,19842', '1,74298', '3,02788', '4'),
+             linha(2, 'Educação a Distância', '2,50000', '-0,50000', '2,10000', 'SC'),
+             linha(3, 'Educação Presencial', '3,00000', '0,25000', '2,75000', '3')]
+    corpo += [';' * (len(cab) - 1)] * 4
+    (amb / 'cpc2018.csv').write_bytes(('\r\n'.join(corpo) + '\r\n').encode('latin-1'))
+    monkeypatch.setattr(m, 'ARQ_CPC', {2018: 'cpc2018.csv'})
+    d = m.le_cpc(2018)
+    assert len(d) == 3
+    assert d['curso'].dtype.kind == 'i' and d['curso'].tolist() == [1, 2, 3]
+    assert d['cpc_pub'].tolist() == [3.02788, 2.1, 2.75]
+    assert d['nc'].tolist() == [4.19842, 2.5, 3.0]
+    assert d['nidd'].tolist() == [1.74298, -0.5, 0.25]
+    assert d['faixa_cpc_pub'].tolist() == [4, pd.NA, 3]
+    assert d['modalidade'].tolist() == ['presencial', 'distancia', 'presencial']
+    assert d['categoria'].tolist() == ['Pública Federal'] * 3
+
+
 def test_le_idd_layouts(m, amb):
     base = pd.DataFrame({'Código do Curso': [1.0, 2.0], 'Código da Área': [5, 5], 'Categoria Administrativa': ['Pessoa Jurídica de Direito Público - Federal'] * 2,
                          'Modalidade de Ensino': ['Educação Presencial'] * 2, 'Concluintes Participantes': [12, 11],

@@ -8,7 +8,7 @@ cpc_novo = cpc_pub + 0.35 (nidd_novo - nidd_pub), only in area-editions whose re
 to every course and stays within TOL_AREA of the published one (script 15 against the IDD sheet).
 Outputs: results/22_serie_corrigida.csv, results/22_reproducao.csv, results/22_status_areas.csv
 """
-import os, sys
+import os, re, sys
 import importlib.util
 import numpy as np
 import pandas as pd
@@ -20,7 +20,7 @@ def mod(nome, arq):
     s = importlib.util.spec_from_file_location(nome, os.path.join(aqui, arq)); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
 s12 = mod('s12', '12_serie_historica.py')
 
-ARQ_CPC = {2016: 'Resultado_CPC_2016_portal_23_02_2018.xls', 2017: 'resultado_cpc_2017.xlsx', 2018: 'portal_CPC_edicao2018.xlsx',
+ARQ_CPC = {2016: 'Resultado_CPC_2016_portal_23_02_2018.xls', 2017: 'resultado_cpc_2017.xlsx', 2018: 'portal_CPC_edicao2018.csv',
            2019: 'resultados_cpc_2019.xlsx', 2021: 'CPC_2021.xlsx', 2022: 'cpc_2022.xlsx', 2023: 'CPC_2023.xlsx'}
 ANOS_ANTIGOS = (2016, 2017, 2018, 2019, 2021)
 ANOS_VALIDACAO = (2022, 2023)
@@ -83,8 +83,15 @@ def _modalidade(s):
     return s
 
 
+def _ler_csv(arquivo):
+    """INEP's CSV sheets: latin-1, ';' separator, decimal comma, trailing rows made only of separators."""
+    d = pd.read_csv(os.path.join(s12.DADOS, arquivo), sep=';', decimal=',', encoding='latin-1').dropna(how='all')
+    d.columns = [re.sub(r'\s+', ' ', re.sub(r'\*', '', str(c))).strip() for c in d.columns]
+    return d
+
+
 def _le(arquivo, pad):
-    d = s12.ler(arquivo)
+    d = _ler_csv(arquivo) if arquivo.lower().endswith('.csv') else s12.ler(arquivo)
     saida = {}
     for nome, padroes in pad.items():
         saida[nome] = d[s12.col(d, *padroes)]
