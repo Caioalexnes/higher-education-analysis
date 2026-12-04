@@ -1,0 +1,167 @@
+% What the Old IDD Hid: Brazil's Value-Added Indicator and Course Ratings Recomputed, 2016-2021
+% Paper A, draft (December 2026)
+\documentclass[12pt,letterpaper]{article}
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Termes}
+\usepackage[english]{babel}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,array}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\usepackage[round]{natbib}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xurl}
+\newcommand{\todo}[1]{\par\noindent\colorbox{yellow!25}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small\textbf{TO DO:} #1}}\par}
+\setlength{\emergencystretch}{2em}
+
+\title{\textbf{What the Old IDD Hid}\\[0.2em]\large Brazil's Value-Added Indicator and Course Ratings Recomputed, 2016--2021}
+\author{Caio A. F. Cunha\\[0.2em]\normalsize Independent researcher, Brazil\thanks{ORCID: \href{https://orcid.org/0009-0008-2153-901X}{0009-0008-2153-901X}. Data, code and replication instructions: \url{https://github.com/Caioalexnes/higher-education-analysis}.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\todo{Abstract (Task 9): question, data, method, main numbers in the main and the strict sample, the assumption of the counterfactual.}
+\end{abstract}
+
+\noindent\textbf{Keywords:} value added; higher education; accountability; course ratings; Brazil; Enade.\\
+\noindent\textbf{JEL codes:} I23; I28; H52.\\
+\noindent\textbf{Funding:} The author received no financial support for the research reported in this paper.
+
+\newpage
+%======================================================================
+\section{Introduction}\label{sec:intro}
+%======================================================================
+
+Brazil rates every undergraduate course it can. Each year a group of fields takes the national exam for graduating students (Enade), and from the exam and a few inputs the National Institute for Educational Studies and Research (INEP) computes a preliminary course grade, the CPC, on a scale of 1 to 5. The grade is not only published. A course with a CPC of 3 or more can have its recognition renewed without a visit from the Ministry of Education; a course with a CPC of 1 or 2 receives evaluators on site \citep{pn23_2017,despacho249_2017,despacho114_2021}. The same threshold decides whether a course may offer new loans from the federal student-loan program, FIES, when it has no more recent grade from a visit \citep{fies209_2018}. The largest single input of the CPC, with a weight of 35\%, is a value-added indicator, the IDD, which compares each graduate's Enade score with the score expected from the same student's admission exam (Enem) \citep{inep2020cpc,inep2023cpc}.
+
+Until 2021, INEP computed the IDD in a way that removed most of what it was meant to measure. The model behind it is a regression of the Enade score on the four Enem scores with a random intercept for each course, and the intercept is the course's contribution. INEP published instead the mean residual of the course's graduates after subtracting the estimated intercept, that is, the part of the course's performance that the model did not attribute to the course. \citet{terhaar2021} showed this with the 2019 microdata and proposed publishing the estimated intercept. From the 2022 edition on, the published IDD is the estimated intercept: my recomputation reproduces it to within 0.0009 points in 2022 and 2023. The spreadsheets of 2016 to 2021 that INEP publishes today, downloaded in November and December 2026, still carry the old values, and so do the course grades computed from them.
+
+This paper asks how much the old definition changed the grades with which the Ministry regulates courses: the IDD band and the CPC of each course in the editions of 2016 to 2021, and which courses were affected. The answer requires three things that the earlier work did not provide. The first is the relation between the two definitions. In a random-intercept model the old IDD of a course equals $(1-\lambda_c)\,\bar r_c$ and the new one equals $\lambda_c\,\bar r_c$, where $\bar r_c$ is the mean residual of the course and $\lambda_c$ is the reliability weight of its intercept, which grows with the number of graduates; the only departure comes from the residuals of graduates excluded as outliers, which enter the old IDD unshrunk. The old indicator therefore shrank toward zero exactly the courses for which the data were most informative. The second is a reproduction of what INEP published, edition by edition, not only of the raw IDD but also of the standardized IDD, the CPC and their bands, so that the counterfactual changes nothing except the definition. The third is the counterfactual itself: the CPC that each course would have received had INEP used in 2016--2021 the definition it adopted in 2022.
+
+I recompute the IDD of every edition from INEP's student-level microdata with both definitions, reproduce the published values, and then rebuild each course's standardized IDD, CPC and bands with the current definition, keeping every other input as published. The recomputed raw IDD matches the published one in every field and edition except two, Biomedicine in 2019 and Portuguese language and literature in 2021, where INEP's published values cannot be obtained from its own data; in four other fields of 2021 it differs by small constant amounts, of at most 0.042 points. The two field-editions are left out of the counts, and the four fields are left out of a strict sample. The standardized IDD, the CPC and the bands are rebuilt from the published raw values to the precision with which they were published. Along the way, the reproduction uncovered how INEP actually published each edition (values truncated rather than rounded in 2021, zeros left blank in 2018, a zero standardized IDD for courses without an IDD in some CPC spreadsheets), and each of these is documented in the replication package.
+
+\todo{Results paragraph (Task 9): with the current definition, 6,348 of 38,042 course grades (16.7\%) of 2016--2021 change band; across the line of 3, 613 rise and 1,355 fall, so 742 more courses fall below the threshold of a visit; the falls concentrate in courses with 15 or more graduates with an Enem score (562 of 8,618 courses with 40 or more fall, 15 rise) and small courses rise on net; 191,330 graduates were in courses that would fall below 3; distance-learning courses lose more; federal and for-profit courses both lose on net (P1 not confirmed); the IDD band itself changes for 45.8\% of courses. Strict sample in the appendix.}
+
+The paper contributes to the literature on value-added indicators used for accountability. \citet{kane2002} showed that school ratings based on imprecise measures misclassify small schools, whose averages are noisier. The old IDD made that problem worse in a way of its own. Its error came from the definition, not from sampling: it pushed large courses toward the middle of the distribution and left small ones where their noisy averages put them, so that 88\% of the courses in IDD bands 1 or 5 had 14 or fewer graduates with an Enem score. The estimated course intercept is a best linear unbiased predictor \citep{robinson1991}: it multiplies the course's average residual by a factor that falls as that average gets noisier, and the old definition kept exactly the part that this factor removes. \citet{guarino2015} show that value-added rankings of teachers depend on the estimator used. Here both definitions come from the same estimated model, one of them discards the course effect, and the grade built on it set the threshold for a visit. In higher education, \citet{cunha2014} show with data from Texas that differences between colleges shrink substantially once selection is accounted for. I hold the model fixed and change only the definition of the indicator, and still a sixth of the course grades change. For Brazil, the paper extends \citet{terhaar2021} from one edition and four fields to every edition and field from 2016 to 2021, and from the IDD band to the CPC, the grade that regulation uses.
+
+The counts of Section~\ref{sec:results} were registered before they were computed. The design of the paper, with three predictions and the exact rule for judging each, was committed to the public repository and pushed on 4 December 2026, before any counterfactual grade was computed; the recomputed raw IDD, in contrast, had already been computed and published for another paper. Section~\ref{sec:method} gives the timeline, and the results keep the registered counts apart from the exploratory ones.
+
+Section~\ref{sec:background} describes the IDD, the CPC and their regulatory use, and the literature. Section~\ref{sec:method} presents the data, the two definitions, the reproduction and the counterfactual. Section~\ref{sec:results} reports the results, Section~\ref{sec:discussion} discusses them and their limits, and Section~\ref{sec:conclusion} concludes.
+
+%======================================================================
+\section{The IDD, the CPC and their use}\label{sec:background}
+%======================================================================
+
+\subsection{How the indicators are computed}
+
+Enade is mandatory for graduating students of the fields assessed in each year; there was no edition in 2020, when the exam was postponed \citep{despacho1_2023}. For each course, INEP publishes the raw Enade score, the raw IDD and their standardized versions. To compute the IDD, INEP links each graduate to his or her Enem scores and estimates, separately for each field, a regression of the Enade score on the four Enem test scores with a random intercept for each course. The model is estimated twice: graduates whose standardized residual exceeds 3 in absolute value in the first estimation are left out of the second \citep{inep2017idd,inep2018idd,inep2020idd,inep2022idd}.
+
+The raw IDD is then standardized within each field. Let $x_c$ be the raw IDD of course $c$ and $z_c$ its distance to the field mean in standard deviations, computed over the courses of the field with a raw IDD. Courses with $z_c<-3$ receive 0 and courses with $z_c>3$ receive 5; every other course receives $5(z_c-z_{\min})/(z_{\max}-z_{\min})$, where $z_{\min}$ and $z_{\max}$ are the lowest and highest values among the courses with $|z_c|\le 3$. Since $z_c$ is a linear function of $x_c$, this equals $5(x_c-a)/(b-a)$, with $a$ and $b$ the lowest and highest raw IDD among those courses. INEP's technical note describes this rule for the other inputs of the CPC \citep{inep2020cpc}; that it is also the rule of the IDD I established by reproducing every published value (Section~\ref{sec:method}).
+
+The continuous CPC is a weighted mean of eight standardized inputs: the Enade score (20\%), the IDD (35\%), the shares of faculty with a doctorate (15\%) and a master's degree (7.5\%), the share of faculty working full or part time (7.5\%), and three scores built from the student questionnaire, on teaching (7.5\%), facilities (5\%) and opportunities beyond the curriculum (2.5\%). A course without an IDD has its Enade weight raised to 55\%. The continuous value is turned into a band with limits at 0.945, 1.945, 2.945 and 3.945, and band 5 also requires every input to be above 0.945 \citep{inep2020cpc,inep2023cpc}. The published IDD bands follow the same limits, as the reproduction confirms.
+
+\subsection{How the grades are used}
+
+The CPC is the grade with consequences. Under Portaria Normativa MEC nº~23/2017 \citep{pn23_2017}, a course's recognition can be renewed by a simplified process, without a visit, when its quality indicators are satisfactory; a course with unsatisfactory indicators is evaluated on site (art.~38), and an unsatisfactory visit leads to a commitment protocol with the Ministry (art.~42). The Ministry's regulation secretariat (SERES) sets what counts as satisfactory for each cycle, and in every cycle from 2015 to 2023 it set a CPC of 3 or more \citep{despacho44_2017,despacho249_2017,despacho90_2018,portariaseres86_2021,despacho114_2021,despacho1_2023,despachoseres1_2024,despachoseres2_2025}; the acts of the 2015 and 2016 cycles rest on the earlier Portaria Normativa nº~40/2007. The CPC also governs the student-loan program: since March 2018, under Portaria MEC nº~209/2018, only courses with a grade of 3 or more may offer new FIES loans, and the grade is the CPC when the course has no grade from a visit or when the CPC is more recent (art.~4) \citep{fies209_2018}. The IDD band, finally, is published course by course.
+
+A CPC that crosses the line of 3 therefore changes the rule that applies to the course: whether its next renewal requires a visit and, for a course without a more recent grade from a visit, whether it may offer new federal loans.
+
+\subsection{Literature}
+
+\citet{terhaar2021} is the starting point. With the 2019 microdata, he reproduced the published IDD, showed that INEP's indicator subtracted the part of the score that the model attributes to the course, and compared it with the estimated intercept in four fields. The intercept was more reliable in split samples in all four fields, and with it many courses would have moved between the unsatisfactory IDD bands (1--2) and the satisfactory ones (3 or more): in civil engineering, 231 of 715 courses would have fallen and 4 would have risen. He did not recompute the CPC, other editions or the bands of every field, and he noted that the same flaw affected every edition after 2014 (p.~585). Other work on the IDD discusses its specification: \citet{fernandes2021} propose another specification of the model, for accounting courses.
+
+\todo{One paragraph on the international literature (Task 9 may move it): Kane and Staiger, Robinson, Guarino et al., Cunha and Miller, as in the contributions paragraph, with what each shows and how this case differs. Check that no claim goes beyond the abstracts read (refs\_verificacao.csv).}
+
+%======================================================================
+\section{Data and method}\label{sec:method}
+%======================================================================
+
+\subsection{Data}
+
+The paper uses three sets of public files from INEP for the editions of 2016 to 2023: the student-level IDD microdata \citep{inepiddmicro}, with each graduate's Enade score, Enem scores and course; the course-level IDD spreadsheets, with the raw IDD, the standardized IDD and the band; and the course-level CPC spreadsheets, with the eight standardized inputs, the continuous CPC and the band. The 2018 CPC table is used in the CSV version INEP also publishes. The editions of 2014 and 2015 are not used, because their published spreadsheets carry no course codes to link with the microdata. The editions of 2022 and 2023, which already use the current definition, serve to validate the method; the counts use 2016, 2017, 2018, 2019 and 2021. Each file's address and checksum are listed in the replication package.
+
+\subsection{The two definitions}
+
+In INEP's model, the Enade score of graduate $i$ of course $c$ is
+\begin{equation}\label{eq:model}
+C_{ic}=\gamma_0+u_c+X_{ic}'\beta+e_{ic},
+\end{equation}
+where $X_{ic}$ are the four Enem scores, $u_c$ is the course's random intercept, with variance $\tau^2$, and $e_{ic}$ has variance $\sigma^2$. Let $\bar r_c$ be the mean of $C_{ic}-\hat\gamma_0-X_{ic}'\hat\beta$ over the $n_c$ graduates of the course kept in the second estimation. The estimated intercept is the shrunken mean
+\begin{equation}\label{eq:blup}
+\hat u_c=\lambda_c\,\bar r_c,\qquad \lambda_c=\frac{\tau^2}{\tau^2+\sigma^2/n_c}.
+\end{equation}
+Until 2021, the predicted score of each graduate included $\hat u_c$, and the raw IDD was the mean of the graduates' residuals from that prediction. From 2022 on, the raw IDD is $\hat u_c$ itself. Therefore, over the graduates kept in the estimation,
+\begin{equation}\label{eq:idd}
+\mathrm{IDD}^{\mathrm{old}}_c=\bar r_c-\hat u_c=(1-\lambda_c)\,\bar r_c,\qquad \mathrm{IDD}^{\mathrm{new}}_c=\hat u_c=\lambda_c\,\bar r_c .
+\end{equation}
+The two definitions split the same mean residual between them. When a course has many graduates, $\lambda_c$ approaches one: its new IDD approaches its mean residual and its old IDD approaches zero, whatever the course adds. A course with few graduates has the opposite fate. In the editions of 2016 to 2021, the median $\lambda_c$ is 0.44 among courses with up to 14 graduates with an Enem score, 0.72 among those with 15 to 39 and 0.87 among those with 40 or more. The old definition kept, on average, less than a sixth of the mean residual of a large course.
+
+One detail matters for reproduction. The published old IDD is reproduced only when the mean of the residuals is taken over all the course's graduates, including those left out of the second estimation as outliers: it equals $\bar r^{\,\mathrm{all}}_c-\lambda_c\,\bar r_c$, where $\bar r^{\,\mathrm{all}}_c$ is the mean over all graduates. The residuals of the excluded graduates therefore enter the old IDD without any shrinkage. This happens in 4,218 of the 36,872 courses of 2016--2021, and in 11\% of courses it moves the old IDD by more than 0.01 points away from $(1-\lambda_c)\,\bar r_c$.
+
+\subsection{Reproduction}
+
+I estimate model~\eqref{eq:model} by restricted maximum likelihood for every field and edition, with INEP's exclusion of outliers, and compute both definitions. I then rebuild, from the published raw values, the standardized IDD, the IDD band, the continuous CPC and the CPC band, and compare each with the published value. In these comparisons the tolerance is 0.001, or the bound implied by the published precision when that is larger, and any failure not explained by a stated rule stops the computation instead of being adjusted.
+
+The reproduction revealed how INEP published each edition, and each finding was handled by a stated rule. Bands are computed from the value with all its published decimals. In 2021, INEP truncated the raw and the standardized IDD to three decimals instead of rounding them. In every edition, the tolerance for the standardized IDD is therefore the bound implied by the precision of the published values, $\max\{0.001,\ u_{\mathrm{std}}+10\,u_{\mathrm{raw}}/(b-a)\}$, where $u$ is one unit of the last published decimal, which follows from the formula $5(x_c-a)/(b-a)$; it exceeds 0.001 only in 2021. In the 2018 IDD spreadsheet, 111 courses have band 1 and a blank standardized IDD; the reproduction gives exactly zero for all of them, so the blanks are zeros. In some CPC spreadsheets, courses without a published IDD show a standardized IDD of zero, but their published CPC was computed without the IDD, with the Enade weight of 55\%. A missing input other than the IDD prevents band 5.
+
+Two field-editions cannot be reproduced. In Biomedicine in 2019, the published raw IDD is about 0.84 times the value obtained from INEP's microdata, in 295 of 297 courses. In Portuguese language and literature in 2021, the published standardized IDD is not obtained from the published raw IDD: it is about 0.99 times the reproduced value plus 0.053, as if INEP had standardized the field with a different set of courses. Both field-editions are excluded from the counts. A field-edition enters the counts only if three conditions hold: every course with a published IDD links to the microdata; the recomputed raw IDD differs from the published one by at most 0.05 points; and the standardized IDD is reproduced within the tolerance above. A course of such a field enters the CPC counts if its published CPC is reproduced from its published inputs, which leaves out courses without a CPC and the few with an input missing. A strict sample, reported in the appendix, lowers the limit on the raw IDD to 0.001 (0.0015 in 2021), which also leaves out four fields of 2021 whose recomputed raw IDD differs from the published one by small constant amounts.
+
+\subsection{The counterfactual}
+
+For each course of 2016--2021, I standardize the new IDD with INEP's rule, within the field and over the same courses, and replace the old standardized IDD (NIDD) in the CPC:
+\begin{equation}\label{eq:cpc}
+\mathrm{CPC}^{\mathrm{new}}_c=\mathrm{CPC}^{\mathrm{pub}}_c+0.35\,\big(\mathrm{NIDD}^{\mathrm{new}}_c-\mathrm{NIDD}^{\mathrm{pub}}_c\big),
+\end{equation}
+and recompute both bands with INEP's rules. Courses without a published IDD keep their CPC. In the editions of 2022 and 2023, where the published IDD already uses the current definition, the same computation returns the published CPC to within 0.0004 in every course with a published IDD, which validates the procedure. Two exceptions are left out of this check and reported. One field of 2023 has an estimated course variance of practically zero ($\tau=0.03$), and its published IDD values, of the order of $10^{-7}$, cannot be compared at the precision of the recomputed values. And in 2023, 15 courses have band 5 although their continuous CPC is above 3.945 and one of their student-questionnaire scores is at most 0.945, which the band rule of the 2022 technical note does not allow; I did not find the note of 2023.
+
+The counterfactual is mechanical. It answers what grade INEP would have published, not what grade the course deserved, and it rests on three assumptions. First, the same courses and graduates enter the computation. Second, every other input of the CPC stays as published. Third, nobody reacts: institutions, students and the Ministry behave as they did. The third cannot be tested, and the paper does not measure effects of the grades on decisions. The counts are of all courses with a grade, not of a sample, so they carry no sampling uncertainty; the uncertainty of each course's value added is a separate question, discussed in Section~\ref{sec:discussion}.
+
+The main counts are the number of courses that change band and the number that cross the line of 3, upward (from 1--2 to 3--5) and downward, with the net balance, for all courses and by size, administrative category and mode of delivery. The same counts weighted by the graduates who took the exam measure how many students were in the courses affected. For FIES the relevant counts are those of private courses crossing the line of 3, since public courses charge no tuition; whether each crossing would have changed the course's eligibility depends on whether it had a more recent grade from a visit, and I found no public series of those grades with their dates.
+
+\subsection{What was registered, and when}
+
+The timeline is as follows. On 16 November 2026 I recomputed the raw IDD of 2016--2023 with both definitions for another paper (commits 8dbe4eb and 92acc19), and on 18 November the code and results were archived on Zenodo; the federal--private gaps under both definitions were therefore known. The standardized IDD, the bands and the CPC under the current definition had not been computed. On 4 December 2026, while designing this paper, I checked only that the published standardized IDD of 2019 and the CPC of 2023 could be rebuilt from their published inputs, which involves no counterfactual. The design of the paper, with three predictions and the rule for judging each, was committed and pushed to the public repository the same day (commit c5a3453), followed by the implementation plan (commit dcd8fa7), before any counterfactual grade was computed:
+\begin{itemize}
+\item[P1.] Among courses that cross the line of 3, federal courses have a positive net balance and private for-profit courses a negative one.
+\item[P2.] The net balance per course is more negative in distance learning than in in-person courses.
+\item[P3.] Under the old definition, IDD bands 1 and 5 are more frequent among courses with 1--14 graduates with an Enem score than among those with 40 or more; under the current definition, the opposite.
+\end{itemize}
+P3 follows from the dispersion by size already known and is not an independent prediction. The counts are pooled over 2016--2021, in courses, and the sign of each count decides. Each rule found during the reproduction, listed above, was committed before the counts were computed. The last one, the tolerance for the truncated values of 2021, followed a run in which the checks excluded 29 of the 30 fields of 2021; that run wrote a counterfactual series that was not used or committed, and no count came from it. The diagnosis, the dates and the commits of every rule are in the implementation notes of the replication package. Section~\ref{sec:results} reports the three registered counts first and everything else as exploratory.
+
+%======================================================================
+\section{Results}\label{sec:results}
+%======================================================================
+\todo{Task 9.}
+
+%======================================================================
+\section{Discussion and limitations}\label{sec:discussion}
+%======================================================================
+\todo{Task 9.}
+
+%======================================================================
+\section{Conclusion}\label{sec:conclusion}
+%======================================================================
+\todo{Task 9.}
+
+\section*{Data and code availability}
+All data are public. The code, the intermediate results and the instructions to reproduce every table and figure are maintained at \url{https://github.com/Caioalexnes/higher-education-analysis} and archived on Zenodo (\url{https://doi.org/10.5281/zenodo.24328157}); copies of the public data files, with their original addresses and checksums, are archived in a separate record (\url{https://doi.org/10.5281/zenodo.24328003}). The versions with the scripts, results and data files of this paper will be archived there at its release.
+
+\section*{Declaration of generative AI use}
+The author used Claude (Anthropic) throughout this work. Under the author's direction, the AI system wrote and tested the analysis code in Python, ran it, produced the tables and figures from that code, searched for and summarized sources, and drafted the text from the results. The author chose the question, the design, the predictions and the analyses, decided how the results are interpreted, reviewed the results and the sources, and revised the text. The author takes full responsibility for the content.
+
+\section*{Competing interests}
+The author reports no competing interests.
+
+\bibliographystyle{plainnat}
+\bibliography{../refs}
+
+\end{document}
