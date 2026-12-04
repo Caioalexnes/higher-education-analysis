@@ -1,0 +1,4 @@
+previsao;medida;valores;confirmada
+P1;saldo CPC: federal > 0 e com fins lucrativos < 0;"federal saldo=-109; com_fins saldo=-305";False
+P2;saldo_prop CPC: distancia < presencial;"distancia saldo_prop=-0.0388; presencial saldo_prop=-0.0184";True
+P3;parcela IDD 1 ou 5: 1-14 > 40+ (publicada) e 1-14 < 40+ (atual);"publicada 1-14=0.2063 40+=0.0047; atual 1-14=0.0837 40+=0.1406";True
