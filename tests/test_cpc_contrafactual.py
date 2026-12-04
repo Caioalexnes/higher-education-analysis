@@ -108,6 +108,45 @@ def test_le_cpc_layouts(m, amb):
     pd.testing.assert_frame_equal(a, b)
 
 
+def test_le_cpc_layout_2016(m, amb, monkeypatch):
+    cab = ['Ano', 'Código da IES', 'Nome da IES', 'Sigla da IES', 'Organização Acadêmica', 'Categoria Administrativa', 'Código do Curso',
+           'Código da Área', 'Área de Enquadramento', 'Modalidade de Ensino', 'Código do Município', 'Município do Curso', 'Sigla da UF',
+           'Concluintes Inscritos', 'Concluintes Participantes', 'Nota Bruta - FG', 'Nota Bruta - CE', 'Nota Contínua do Enade',
+           'Concluintes Participantes com nota no Enem', 'Percentual de Concluintes participantes com nota no Enem', 'Nota Bruta - IDD',
+           'Nota Padronizada - IDD', 'Nota Bruta - Organização Didático-Pedagógica', 'Nota Padronizada - Organização Didático-Pedagógica',
+           'Nota Bruta - Infraestrutura e Instalações Físicas', 'Nota Padronizada - Infraestrutura e Instalações Físicas',
+           'Nota Bruta - Oportunidades de Ampliação da Formação', 'Nota Padronizada - Oportunidades de Ampliação da Formação',
+           'Nr. de Docentes', 'Nota Bruta - Mestres', 'Nota Padronizada - Mestres', 'Nota Bruta - Doutores', 'Nota Padronizada - Doutores',
+           'Nota Bruta - Regime de Trabalho', 'Nota Padronizada - Regime de Trabalho', 'CPC Contínuo', 'CPC Faixa', 'Observação']
+    lin = pd.DataFrame(1.0, index=range(3), columns=cab)
+    lin['Código do Curso'] = [1, 2, 3]
+    lin['Código da Área'] = 5
+    lin['Categoria Administrativa'] = 'Pública Federal'
+    lin['Modalidade de Ensino'] = ['Educação Presencial', 'Educação a Distância', 'Educação Presencial']
+    lin['Concluintes Participantes'] = [10, 11, 12]
+    lin['Nota Contínua do Enade'] = [1.0, 2.0, 3.0]
+    lin['Nota Padronizada - IDD'] = [1.5, np.nan, 2.5]
+    lin['Nota Padronizada - Oportunidades de Ampliação da Formação'] = [1.25, 1.5, 1.75]
+    lin['CPC Contínuo'] = [1.1, 1.2, 1.3]
+    lin['CPC Faixa'] = ['2', 'SC', '-']
+    lin['Observação'] = None
+    lin.to_excel(amb / 'cpc2016.xlsx', index=False)
+    monkeypatch.setattr(m, 'ARQ_CPC', {2016: 'cpc2016.xlsx'})
+    d = m.le_cpc(2016)
+    cols = ['curso', 'area', 'categoria', 'modalidade', 'participantes', 'nc', 'nidd', 'doutores', 'mestres', 'regime', 'odp',
+            'infra', 'oport', 'cpc_pub', 'faixa_cpc_pub']
+    assert list(d.columns) == cols
+    assert d['curso'].dtype.kind == 'i' and d['curso'].tolist() == [1, 2, 3]
+    assert d['nc'].tolist() == [1.0, 2.0, 3.0]
+    assert d['nidd'].isna().tolist() == [False, True, False] and d['nidd'].dropna().tolist() == [1.5, 2.5]
+    assert d['oport'].tolist() == [1.25, 1.5, 1.75]
+    assert d['cpc_pub'].tolist() == [1.1, 1.2, 1.3]
+    assert d['faixa_cpc_pub'].tolist() == [2, pd.NA, pd.NA]
+    assert str(d['faixa_cpc_pub'].dtype) == 'Int64'
+    assert d['modalidade'].tolist() == ['presencial', 'distancia', 'presencial']
+    assert d['categoria'].tolist() == ['Pública Federal'] * 3
+
+
 def test_le_idd_layouts(m, amb):
     base = pd.DataFrame({'Código do Curso': [1.0, 2.0], 'Código da Área': [5, 5], 'Categoria Administrativa': ['Pessoa Jurídica de Direito Público - Federal'] * 2,
                          'Modalidade de Ensino': ['Educação Presencial'] * 2, 'Concluintes Participantes': [12, 11],

@@ -28,8 +28,9 @@ TOL = 0.001
 TOL_AREA = 0.05
 TOL_ESTRITA = {2021: 0.0015}
 
-# Column patterns (regexes tried in order by s12.col). Only the 2023 CPC layout is known from real data;
-# adjust the CPC patterns here when the 2016-2022 CPC sheets are read.
+# Column patterns (regexes tried in order by s12.col). The CPC layouts of 2016, 2017, 2019, 2021, 2022 and 2023
+# are known from real data (2016 and 2017 use the 'Nota Contínua do Enade', 'CPC Contínuo' and 'CPC Faixa' names);
+# 2018 is not read yet, so re-check the CPC patterns here when its sheet is read.
 PAD_IDD = {
     'curso': (r'^Código do Curso',),
     'area': (r'^Código da Área',),
@@ -47,7 +48,7 @@ PAD_CPC = {
     'categoria': (r'Categoria Administrativa',),
     'modalidade': (r'Modalidade de Ensino',),
     'participantes': (r'^(Nº de )?Concluintes Participantes$',),
-    'nc': (r'Conceito Enade \(Contínuo\)',),
+    'nc': (r'Conceito Enade \(Contínuo\)', r'Nota Contínua do Enade'),
     'nidd': (r'Nota Padronizada - IDD',),
     'doutores': (r'Nota Padronizada - Doutores',),
     'mestres': (r'Nota Padronizada - Mestres',),
@@ -55,8 +56,8 @@ PAD_CPC = {
     'odp': (r'Nota Padronizada - Organiza',),
     'infra': (r'Nota Padronizada - Infraestrutura',),
     'oport': (r'Nota Padronizada - Oportunidade',),
-    'cpc_pub': (r'CPC \(Cont',),
-    'faixa_cpc_pub': (r'CPC \(Faixa\)',),
+    'cpc_pub': (r'CPC \(Cont', r'CPC Contínuo'),
+    'faixa_cpc_pub': (r'CPC \(Faixa\)', r'CPC Faixa'),
 }
 INSUMOS = list(ind.PESOS_CPC)
 COLUNAS_SERIE = ['ano', 'curso', 'area', 'categoria', 'modalidade', 'participantes', 'n_enem', 'lambda', 'idd_pub', 'idd_antigo',
