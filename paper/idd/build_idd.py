@@ -30,14 +30,16 @@ BANDS = ['1', '2', '3', '4', '5']
 
 # ---------- T1: reproduction ----------
 rep = rd('22_reproducao')
+st = rd('22_status_areas')
+bruto = st[st.entra.astype(bool)].groupby('ano').max_dif.max()  # recomputed vs published raw IDD, fields that enter the counts
 body = []
 for _, r in rep.iterrows():
     val = int(r.ano) >= 2022
     fora = ', '.join(AREAS.get(int(float(a)), str(int(float(a)))) for a in str(r.areas_fora).replace('nan', '').split(',') if a.strip()) if pd.notna(r.areas_fora) else '--'
     novo = d(r.max_dif_cpc_novo, 4) if val else '--'
-    body.append(f"{int(r.ano)}{'$^{\\dagger}$' if val else ''} & {n0(r.cursos_com_idd)} & {d(r.max_dif_nidd_rep, 4)} & {d(r.max_dif_cpc_rep, 4)} & {novo} & {int(r.n_cpc_nao_reproduzidos)} & {fora} \\\\")
-save('tab_reproducao', tab('lrrrrrl', [
-    'Edition & Courses with IDD & Max $|\\Delta|$ std.\\ IDD & Max $|\\Delta|$ CPC & Max $|\\Delta|$ CPC, current IDD & CPCs not reproduced & Areas out \\\\'], body))
+    body.append(f"{int(r.ano)}{'$^{\\dagger}$' if val else ''} & {n0(r.cursos_com_idd)} & {d(bruto.get(int(r.ano)), 4)} & {d(r.max_dif_nidd_rep, 4)} & {d(r.max_dif_cpc_rep, 4)} & {novo} & {int(r.n_cpc_nao_reproduzidos)} & {fora} \\\\")
+save('tab_reproducao', tab('lrrrrrrl', [
+    'Edition & Courses with IDD & Max $|\\Delta|$ raw IDD (fields in) & Max $|\\Delta|$ std.\\ IDD & Max $|\\Delta|$ CPC & Max $|\\Delta|$ CPC, current IDD & CPCs not reproduced & Areas out \\\\'], body))
 
 # ---------- transitions ----------
 def trans(name, amostra='principal', ano='todas'):
@@ -60,27 +62,30 @@ LAB = {'total': 'All courses', '1-14': '1--14', '15-39': '15--39', '40+': '40 or
        'sem_fins_comunitaria': 'Private non-profit and community', 'especial': 'Special',
        'presencial': 'In-person', 'distancia': 'Distance',
        '1-5': '1--5', '6-10': '6--10', '11-20': '11--20', '21-40': '21--40', '41-80': '41--80', '81+': '81 or more'}
-def row(amostra, dim, g, lab=None, indent=True):
-    c = cz[(cz.amostra == amostra) & (cz.dimensao == dim) & (cz.grupo == g)]
+def row(amostra, dim, g, lab=None, indent=True, z=None):
+    z = cz if z is None else z
+    c = z[(z.amostra == amostra) & (z.dimensao == dim) & (z.grupo == g)]
     a, b_ = c[c.unidade == 'cursos'].iloc[0], c[c.unidade == 'concluintes'].iloc[0]
     return (('\\quad ' if indent else '') + (lab or LAB[g]) + f' & {n0(a.cursos)} & {pc(a.mudam / a.cursos)} & {n0(a.sobem)} & {n0(a.descem)} & '
             f'{sg(a.saldo)} & {sg(100 * a.saldo / a.cursos, 1)} & {n0(b_.descem)} & {n0(b_.sobem)} \\\\')
 HEAD3 = ['Group & Courses & Change band (\\%) & Cross 3 up & Cross 3 down & Net & Net per 100 courses & \\multicolumn{2}{c}{Graduates in courses crossing} \\\\',
          '\\cmidrule(lr){8-9}', ' & & & & & & & Down & Up \\\\']
 def panel(title): return [f'\\multicolumn{{9}}{{l}}{{\\textit{{{title}}}}} \\\\']
-def t3(amostra, sizes=('1-14', '15-39', '40+'), size_dim='tamanho', full=True):
-    body = [row(amostra, 'total', 'total', 'All courses', False)]
+def t3(amostra, sizes=('1-14', '15-39', '40+'), size_dim='tamanho', full=True, z=None):
+    body = [row(amostra, 'total', 'total', 'All courses', False, z=z)]
     if full:
-        body += ['\\midrule'] + panel('Graduates with an Enem score') + [row(amostra, size_dim, g) for g in sizes]
-    body += ['\\midrule'] + panel('Category') + [row(amostra, 'categoria', g) for g in ('federal', 'estadual_municipal', 'com_fins', 'sem_fins_comunitaria', 'especial')]
+        body += ['\\midrule'] + panel('Graduates with an Enem score') + [row(amostra, size_dim, g, z=z) for g in sizes]
+    body += ['\\midrule'] + panel('Category') + [row(amostra, 'categoria', g, z=z) for g in ('federal', 'estadual_municipal', 'com_fins', 'sem_fins_comunitaria', 'especial')]
     if full:
-        body += ['\\midrule'] + panel('Mode') + [row(amostra, 'modalidade', g) for g in ('presencial', 'distancia')]
+        body += ['\\midrule'] + panel('Mode') + [row(amostra, 'modalidade', g, z=z) for g in ('presencial', 'distancia')]
     return body
 COLS3 = 'lrrrrrrrr'
 save('tab_cruzamentos', tab(COLS3, HEAD3, t3('principal')))
 save('tab_a_estrita', tab(COLS3, HEAD3, t3('estrita')))
 SD = ['1-5', '6-10', '11-20', '21-40', '41-80', '81+']
 save('tab_a_tamanho_sd', tab(COLS3, HEAD3, [row('principal', 'tamanho_sd', g, indent=False) for g in SD]))
+# appendix: the same counts for the IDD band (spec T4)
+save('tab_a_cruzamentos_idd', tab(COLS3, HEAD3, t3('principal', z=rd('23_cruzamentos_idd'))))
 
 # ---------- T4 ----------
 h, b = matrix(trans('23_transicoes_idd'), 'Published')
@@ -110,7 +115,7 @@ save('tab_a_parametros', tab('lrrrrrr', ['Edition & Areas & Courses & Students &
 
 # ---------- figures ----------
 names = {f.name for f in font_manager.fontManager.ttflist}
-plt.rcParams.update({'font.family': 'TeX Gyre Pagella' if 'TeX Gyre Pagella' in names else 'serif', 'font.size': 9,
+plt.rcParams.update({'font.family': 'TeX Gyre Termes' if 'TeX Gyre Termes' in names else 'serif', 'font.size': 9,
                      'pdf.fonttype': 42, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.unicode_minus': False})
 ser = rd('22_serie_corrigida'); ser = ser[ser.area_entra & ser.nidd_pub.notna() & ser.nidd_novo.notna() & (ser.n_enem > 0)]
 def funnel(ax, g, col, ylabel=True, xlabel=True):

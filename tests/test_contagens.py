@@ -134,7 +134,7 @@ def test_previsoes():
 def test_cli(tmp_path, monkeypatch):
     s = serie([dict(ano=a, curso=i + 10 * a, categoria=cat, faixa_cpc_pub=pub, faixa_cpc_novo=novo, faixa_idd_pub=pub, faixa_idd_novo=novo,
                     n_enem=n, modalidade=m)
-               for a in (2016, 2019, 2022)
+               for a in (2016, 2017, 2018, 2019, 2021, 2022)
                for i, (cat, pub, novo, n, m) in enumerate([('Pública Federal', 2, 3, 12, 'presencial'), ('Privada com fins lucrativos', 4, 1, 50, 'distancia'),
                                                           ('Especial', 5, 5, 3, 'presencial')])])
     s['lambda'] = 0.5
@@ -143,11 +143,37 @@ def test_cli(tmp_path, monkeypatch):
     m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
     monkeypatch.setattr(m, 'RES', str(tmp_path))
     m.main()
-    for f in ('23_transicoes_cpc.csv', '23_transicoes_idd.csv', '23_cruzamentos.csv', '23_extremos_idd.csv', '23_previsoes.csv'):
+    for f in ('23_transicoes_cpc.csv', '23_transicoes_idd.csv', '23_cruzamentos.csv', '23_cruzamentos_idd.csv', '23_extremos_idd.csv',
+              '23_previsoes.csv'):
         assert (tmp_path / f).exists(), f
     t = pd.read_csv(tmp_path / '23_transicoes_cpc.csv', sep=';')
-    assert set(t.ano.astype(str)) == {'todas', '2016', '2019'} and set(t.amostra) == {'principal', 'estrita'}
+    assert set(t.ano.astype(str)) == {'todas', '2016', '2017', '2018', '2019', '2021'} and set(t.amostra) == {'principal', 'estrita'}
     x = pd.read_csv(tmp_path / '23_cruzamentos.csv', sep=';')
     assert set(x.dimensao) == {'total', 'tamanho', 'tamanho_sd', 'categoria', 'setor', 'modalidade'}
     assert set(x.unidade) == {'cursos', 'concluintes'}
+    xi = pd.read_csv(tmp_path / '23_cruzamentos_idd.csv', sep=';')
+    assert list(xi.columns) == list(x.columns) and len(xi) == len(x)
+    # IDD band, main sample, in courses: 5 editions x (2 -> 3 up, 4 -> 1 down, 5 -> 5)
+    tot = xi[(xi.amostra == 'principal') & (xi.dimensao == 'total') & (xi.unidade == 'cursos')].iloc[0]
+    assert (tot.cursos, tot.mudam, tot.sobem, tot.descem, tot.saldo) == (15, 10, 5, 5, 0)
     assert len(pd.read_csv(tmp_path / '23_previsoes.csv', sep=';')) == 3
+
+
+def test_exige_edicoes():
+    s = serie([dict(ano=a) for a in (2016, 2017, 2018, 2019, 2021, 2022)])
+    c.exige_edicoes(s)
+    with pytest.raises(ValueError, match=r'\[2018\]'):
+        c.exige_edicoes(s[s.ano != 2018])
+    with pytest.raises(ValueError, match=r'\[2016, 2017, 2018, 2019, 2021\]'):
+        c.exige_edicoes(s[s.ano == 2022])
+
+
+def test_cli_para_sem_edicao(tmp_path, monkeypatch):
+    """A series written by a partial run of script 22 (2018 missing) stops script 23 before it writes anything."""
+    serie([dict(ano=a, curso=a) for a in (2016, 2017, 2019, 2021)]).to_csv(tmp_path / '22_serie_corrigida.csv', sep=';', index=False)
+    sp = importlib.util.spec_from_file_location('s23', os.path.join(AQUI, '..', 'code', '23_contagens.py'))
+    m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+    monkeypatch.setattr(m, 'RES', str(tmp_path))
+    with pytest.raises(ValueError, match='2018'):
+        m.main()
+    assert not list(tmp_path.glob('23_*'))

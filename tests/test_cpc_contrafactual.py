@@ -41,6 +41,9 @@ def amb(m, tmp_path, monkeypatch):
     monkeypatch.setattr(m, 'RES', str(tmp_path))
     monkeypatch.setattr(m.s12, 'ARQ', {2023: ('x.xlsx', 'idd.xlsx'), 2021: ('x.xlsx', 'idd.xlsx')})
     monkeypatch.setattr(m, 'ARQ_CPC', {2023: 'cpc.xlsx', 2021: 'cpc.xlsx'})
+    # toy editions: no area is expected out (the real expectations are checked by test_exclusoes_do_resultado)
+    monkeypatch.setattr(m, 'AREAS_FORA_ESPERADAS', {})
+    monkeypatch.setattr(m, 'AREAS_FORA_ESTRITA_ESPERADAS', {})
     return tmp_path
 
 
@@ -589,3 +592,79 @@ def test_cli_grava_status(m, amb, capsys):
     assert {'nidd_branco_zero', 'nidd_cpc_sem_idd', 'faixa5_sem_regra', 'faixa5_sem_regra_cursos', 'areas_tau_min'} <= set(rep.columns)
     out = capsys.readouterr().out
     assert 'band 5 without the rule' in out and 'tau' in out
+
+
+def test_confere_exclusoes(m, monkeypatch):
+    monkeypatch.setattr(m, 'AREAS_FORA_ESPERADAS', {2019: [55], 2021: [904]})
+    monkeypatch.setattr(m, 'AREAS_FORA_ESTRITA_ESPERADAS', {2021: [72, 1402]})
+    m.confere_exclusoes(2021, [904], [1402, 72])  # the expected sets, in any order
+    m.confere_exclusoes(2019, [55], [])
+    m.confere_exclusoes(2016, [], [])  # an edition not listed expects none
+    with pytest.raises(m.ReproducaoFalhou, match=r'out of the counts.*extra \[12\]'):
+        m.confere_exclusoes(2019, [55, 12], [])
+    with pytest.raises(m.ReproducaoFalhou, match=r'out of the counts.*missing \[904\]'):
+        m.confere_exclusoes(2021, [], [72, 1402])
+    with pytest.raises(m.ReproducaoFalhou, match=r'extra \[6\]'):
+        m.confere_exclusoes(2016, [6], [])
+    with pytest.raises(m.ReproducaoFalhou, match=r'strict sample only.*missing \[1402\]'):
+        m.confere_exclusoes(2021, [904], [72])
+    with pytest.raises(m.ReproducaoFalhou, match=r'strict sample only.*extra \[2001\]'):
+        m.confere_exclusoes(2021, [904], [72, 1402, 2001])
+
+
+def test_exclusoes_do_resultado(m):
+    """The expected exclusions are those of the committed run (results/22_status_areas.csv), so a rerun with the same
+    files passes the guard."""
+    arq = os.path.join(AQUI, '..', 'results', '22_status_areas.csv')
+    if not os.path.exists(arq):
+        pytest.skip('results/22_status_areas.csv not present')
+    st = pd.read_csv(arq, sep=';')
+    assert sorted(st['ano'].unique()) == sorted(m.ARQ_CPC)
+    fora = {int(a): sorted(int(x) for x in g.loc[~g['entra'], 'area']) for a, g in st.groupby('ano')}
+    estrita = {int(a): sorted(int(x) for x in g.loc[g['entra'] & ~g['estrita'], 'area']) for a, g in st.groupby('ano')}
+    assert {a: v for a, v in fora.items() if v} == m.AREAS_FORA_ESPERADAS
+    assert {a: v for a, v in estrita.items() if v} == m.AREAS_FORA_ESTRITA_ESPERADAS
+
+
+def test_cli_para_area_fora_inesperada(m, amb, capsys):
+    rec = monta(amb)
+    rec.loc[rec.curso == 120, 'idd_novo'] = np.nan  # one unlinked course: area 6 out, not expected
+    grava_rec(amb, rec)
+    with pytest.raises(SystemExit) as e:
+        m.principal(['2023'])
+    assert e.value.code == 1
+    assert not (amb / '22_serie_corrigida.csv').exists()
+    assert 'extra [6]' in capsys.readouterr().err
+
+
+def test_cli_para_area_esperada_ausente(m, amb, monkeypatch, capsys):
+    grava_rec(amb, monta(amb))
+    monkeypatch.setattr(m, 'AREAS_FORA_ESPERADAS', {2023: [6]})  # expected out, but every area enters
+    with pytest.raises(SystemExit) as e:
+        m.principal(['2023'])
+    assert e.value.code == 1
+    assert not (amb / '22_serie_corrigida.csv').exists()
+    assert 'missing [6]' in capsys.readouterr().err
+
+
+def test_cli_grava_com_exclusao_esperada(m, amb, monkeypatch, capsys):
+    rec = monta(amb)
+    rec.loc[rec.curso == 120, 'idd_novo'] = np.nan
+    grava_rec(amb, rec)
+    monkeypatch.setattr(m, 'AREAS_FORA_ESPERADAS', {2023: [6]})
+    m.principal(['2023'])
+    rep = pd.read_csv(amb / '22_reproducao.csv', sep=';')
+    assert rep['areas_fora'].astype(str).tolist() == ['6']
+
+
+def test_cli_exclusao_estrita(m, amb, monkeypatch, capsys):
+    """2021: area 6 off by 0.02 enters the counts but not the strict sample; the guard checks that set too."""
+    rec = monta(amb)
+    rec.loc[rec.area == 6, 'idd_antigo_todos'] += 0.02
+    grava_rec(amb, rec, 2021)
+    with pytest.raises(SystemExit):
+        m.principal(['2021'])
+    assert 'strict sample only [6]' in capsys.readouterr().err and not (amb / '22_serie_corrigida.csv').exists()
+    monkeypatch.setattr(m, 'AREAS_FORA_ESTRITA_ESPERADAS', {2021: [6]})
+    m.principal(['2021'])
+    assert (amb / '22_serie_corrigida.csv').exists()

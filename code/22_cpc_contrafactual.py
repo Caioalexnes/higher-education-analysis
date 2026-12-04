@@ -13,7 +13,11 @@ Reading fixes found on the real files (author's approval, 04/12/2026): '-' for a
 CSV; 2018 standardized IDD of band-1 courses exported as blanks (read as 0); no IDD in the CPC of a course
 without a published IDD (2022 shows 0); 2023 band 5 with an input <= 0.945 counted, not a failure (CPC 2023
 note not found); validation skips areas with tau < TAU_MIN.
-Outputs: results/22_serie_corrigida.csv, results/22_reproducao.csv, results/22_status_areas.csv
+The areas left out of the counts, and those left out of the strict sample only, must be exactly the expected ones
+(AREAS_FORA_ESPERADAS, AREAS_FORA_ESTRITA_ESPERADAS; ruling R11): any extra or missing area stops the run.
+Outputs: results/22_serie_corrigida.csv, results/22_reproducao.csv, results/22_status_areas.csv. Editions can be given as
+arguments (e.g. `python 22_cpc_contrafactual.py 2021`); the outputs are then rewritten with those editions only, and
+scripts 23 and 24 stop if any of 2016, 2017, 2018, 2019 and 2021 is missing.
 """
 import os, re, sys
 import importlib.util
@@ -37,11 +41,14 @@ TOL_ESTRITA = {2021: 0.0015}
 EPS = 1e-9  # float margin on every tolerance (2019: 3 against 4 decimals differ by 0.001 plus 3e-16)
 ANOS_FAIXA5_SEM_NOTA = (2023,)  # band 5 with an input <= 0.945 published; NT 4/2023 (CPC 2022, §8.6a) forbids it, 2023 note not found
 TAU_MIN = 0.05  # below it (results/15_parametros.csv) the published IDD is ~0, under results/15's 4 decimals: no validation
+# areas left out of the counts (entra False) and areas in the counts but out of the strict sample (estrita False), by edition,
+# as in the committed results/22_status_areas.csv (code 33f78fe); an edition not listed expects none
+AREAS_FORA_ESPERADAS = {2019: [55], 2021: [904]}
+AREAS_FORA_ESTRITA_ESPERADAS = {2021: [72, 1402, 2001, 2402]}
 NUMERO_CSV = r'-?\d+(,\d+)?'
 
-# Column patterns (regexes tried in order by s12.col). The CPC layouts of 2016, 2017, 2019, 2021, 2022 and 2023
-# are known from real data (2016 and 2017 use the 'Nota Contínua do Enade', 'CPC Contínuo' and 'CPC Faixa' names);
-# 2018 is not read yet, so re-check the CPC patterns here when its sheet is read.
+# Column patterns (regexes tried in order by s12.col). The CPC layouts of 2016 to 2023 are known from real data (2016 and
+# 2017 use the 'Nota Contínua do Enade', 'CPC Contínuo' and 'CPC Faixa' names; 2018 is INEP's CSV, read by _ler_csv).
 PAD_IDD = {
     'curso': (r'^Código do Curso',),
     'area': (r'^Código da Área',),
@@ -358,7 +365,8 @@ def verifica(s, ano):
     if mf.any():
         raise ReproducaoFalhou(f'{ano}: faixa_cpc differs from the published band; worst course {int(s.loc[mf.idxmax(), "curso"])}')
     tau_min = areas_tau_min(ano)
-    sel = s['area_entra'] & s['cpc_pub'].notna() & (s['idd_pub'].notna() | s['nidd_cpc'].isna())  # a CPC-only course with an IDD has no recomputed IDD
+    # a course whose CPC uses an IDD (nidd_cpc) but that has no published raw IDD has no recomputed IDD
+    sel = s['area_entra'] & s['cpc_pub'].notna() & (s['idd_pub'].notna() | s['nidd_cpc'].isna())
     if ano in ANOS_VALIDACAO:
         sel = sel & ~s['area'].isin(tau_min).fillna(False).astype(bool)
     d_novo = _dif(s['cpc_novo'], s['cpc_pub']).where(sel)
@@ -386,6 +394,18 @@ def verifica(s, ano):
                 faixa5_sem_regra=len(faixa5), faixa5_sem_regra_cursos=sorted(faixa5), areas_tau_min=tau_min)
 
 
+def confere_exclusoes(ano, fora, fora_estrita):
+    """Stop (ReproducaoFalhou) unless the areas left out of the counts (fora) and the areas in the counts but out of the
+    strict sample (fora_estrita) are exactly AREAS_FORA_ESPERADAS and AREAS_FORA_ESTRITA_ESPERADAS for the edition (none
+    if the edition is not listed). An extra area and a missing expected area both stop the run."""
+    for nome, obtido, esperado in (('areas out of the counts', fora, AREAS_FORA_ESPERADAS.get(ano, [])),
+                                   ('areas out of the strict sample only', fora_estrita, AREAS_FORA_ESTRITA_ESPERADAS.get(ano, []))):
+        obtido, esperado = {int(a) for a in obtido}, {int(a) for a in esperado}
+        if obtido != esperado:
+            raise ReproducaoFalhou(f'{ano}: {nome} {sorted(obtido)}, expected {sorted(esperado)} '
+                                   f'(extra {sorted(obtido - esperado)}, missing {sorted(esperado - obtido)})')
+
+
 def principal(argv):
     anos = [int(a) for a in argv] or sorted(ARQ_CPC)
     series, repro, status = [], [], []
@@ -393,7 +413,9 @@ def principal(argv):
         for ano in anos:
             s = serie(ano)
             r = verifica(s, ano)
-            status.append(s.attrs.pop('status'))  # written as its own CSV (a table in attrs would also break pd.concat)
+            st = s.attrs.pop('status')  # written as its own CSV (a table in attrs would also break pd.concat)
+            confere_exclusoes(ano, r['areas_fora'], st.loc[st['entra'].astype(bool) & ~st['estrita'].astype(bool), 'area'].tolist())
+            status.append(st)
             series.append(s); repro.append(r)
             print(ano, f'{r["cursos"]} courses; areas out {r["areas_fora"]}; CPC not reproduced {r["n_cpc_nao_reproduzidos"]}; '
                        f'blank NIDD read as 0: {r["nidd_branco_zero"]}; CPC-sheet NIDD dropped (no published IDD): {r["nidd_cpc_sem_idd"]}; '

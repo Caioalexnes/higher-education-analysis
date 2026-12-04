@@ -23,6 +23,15 @@ ANOS_ANTIGOS = (2016, 2017, 2018, 2019, 2021)
 COLS_FAIXA = ('faixa_idd_pub', 'faixa_idd_rep', 'faixa_idd_novo', 'faixa_cpc_pub', 'faixa_cpc_rep', 'faixa_cpc_novo')
 
 
+def exige_edicoes(serie, anos=ANOS_ANTIGOS):
+    """Raise ValueError if any edition of anos is missing from the corrected series (script 22 run with edition arguments
+    rewrites results/22_* with those editions only, and pooled counts would then leave editions out silently)."""
+    presentes = set(pd.to_numeric(serie['ano'], errors='coerce').dropna().astype(int))
+    faltam = sorted(set(anos) - presentes)
+    if faltam:
+        raise ValueError(f'editions missing from the corrected series: {faltam}; run script 22 with every edition')
+
+
 def rotulo_faixas(faixas):
     """Labels such as '1-14', '40+' for a list of (low, high) pairs (high None = open)."""
     return [f'{a}+' if b is None else f'{a}-{b}' for a, b in faixas]
