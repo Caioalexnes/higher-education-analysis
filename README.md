@@ -30,7 +30,7 @@ paper/idd/   paper A: paper_idd.tex, build_idd.py, tables/, figures/, paper_idd.
 
 - Python 3.10 or later, with `numpy`, `pandas`, `openpyxl`, `xlrd` (for the `.xls` spreadsheets: CPC 2015 and CPC 2016) and `matplotlib`; `pytest` to run the tests.
 - To compile the papers: XeLaTeX with `fontspec`, `natbib` and BibTeX, and the TeX Gyre Pagella font (`paper.tex`) or TeX Gyre Termes (`paper_efp.tex` and paper A).
-- Versions used for paper A (author's computer, 04/12/2026): Python 3.10.12, pandas 2.3.3, numpy 2.2.6, openpyxl 3.1.5, xlrd 2.0.2, scipy 1.15.3, matplotlib 3.10.9.
+- Versions used for paper A (author's computer, 04/12/2026): Python 3.10.12, pandas 2.3.3, numpy 2.2.6, openpyxl 3.1.5, xlrd 2.0.2, matplotlib 3.10.9.
 
 ## Data
 
@@ -120,7 +120,7 @@ xelatex paper && bibtex paper && xelatex paper && xelatex paper
 | `12_serie_historica.py` | Within-area gaps in every edition with course-level IDD, 2014-2023 | Tables 2 and 8 |
 | `13_metodo_idd.py` | Dispersion of the IDD and federal gaps by course size, every edition | Table 9 |
 | `14_reconstrucao_idd.py` | Approximate conversion of the 2014-2021 IDD to the current method from course-level data; superseded by script 15 | No |
-| `15_idd_microdados.py` | Recomputes the IDD of each edition from INEP's student-level IDD microdata with both the old and the current definitions, checks them against the published values (they match to within 0.001 points, except in Biomedicine 2019, off by up to 1.73 points, and in five fields of 2021 with small constant offsets of up to 0.042 points; see paper A, Section 3.3) and computes the federal gaps | Table 10, Figure 3 |
+| `15_idd_microdados.py` | Recomputes the IDD of each edition from INEP's student-level IDD microdata with both the old and the current definitions, checks them against the published values (they match to within 0.001 points, except in Biomedicine 2019, off by up to 1.73 points, and in five fields of 2021 with small offsets of up to 0.042 points; see paper A, Section 3.3) and computes the federal gaps | Table 10, Figure 3 |
 | `16_tempo_conclusao.py` | Years between entry and the Enade exam, federal and for-profit graduates of the same area, Enade 2019 and 2023 | No (companion essay) |
 | `17_cenarios_custo.py` | Federal current cost per student (with and without university hospitals and the research discount) against median in-person private tuition (with and without taxes on revenue), per year and per graduate, 2024 | Section 7 and Table A3 |
 | `18_evasao_sinopse.py` | Annual share of severed and suspended enrollments and enrollments per graduate, in-person undergraduate courses of federal universities and private for-profit institutions, 2015-2018 and 2024 (INEP Sinopses Estatísticas, table 7.2) | No (companion essay) |
