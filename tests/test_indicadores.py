@@ -69,6 +69,11 @@ def test_faixa_cpc_regra_5():
     ins = pd.DataFrame(1.0, index=cpc.index, columns=list(PESOS_CPC))
     ins.loc[1, 'infra'] = 0.9
     assert faixa_cpc(cpc, ins, 4).tolist() == [5, 4, 4]
+    cpc = pd.Series([np.nan, 4.2, np.nan])
+    ins = pd.DataFrame(1.0, index=cpc.index, columns=list(PESOS_CPC))
+    ins.loc[0, 'infra'] = 0.5
+    r = faixa_cpc(cpc, ins, 4)
+    assert r.isna().tolist() == [True, False, True] and r.iloc[1] == 5
 
 
 def test_cpc_continuo():

@@ -77,7 +77,7 @@ def faixa_cpc(cpc, insumos, casas):
     """CPC band; a 5 becomes 4 if any non-null input is at or below 0.945."""
     b = faixa(cpc, casas)
     baixo = (insumos[list(PESOS_CPC)] <= LIMITES[0]).any(axis=1)
-    return b.mask((b == 5) & baixo, 4)
+    return b.mask(((b == 5) & baixo).fillna(False).astype(bool), 4)
 
 
 def cpc_contrafactual(cpc_pub, nidd_pub, nidd_novo):
