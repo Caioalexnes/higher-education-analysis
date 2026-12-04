@@ -37,6 +37,13 @@ Copies of all the files below, except the CAPES file of graduate students, are a
 | `resultados_IDD_2017.xlsx` | INEP, https://download.inep.gov.br/educacao_superior/indicadores/legislacao/2018/resultados_IDD_2017.xlsx |
 | `resultados_conceito_enade_2018.xlsx` | INEP, https://download.inep.gov.br/educacao_superior/indicadores/legislacao/2019/resultados_conceito_enade_2018.xlsx |
 | `resultados_IDD_2018.xlsx` | INEP, https://download.inep.gov.br/educacao_superior/indicadores/legislacao/2019/resultados_IDD_2018.xlsx |
+| `Resultado_CPC_2016_portal_23_02_2018.xls` | INEP, https://download.inep.gov.br/educacao_superior/indicadores/legislacao/2017/Resultado_CPC_2016_portal_23_02_2018.xls |
+| `resultado_cpc_2017.xlsx` | INEP, https://download.inep.gov.br/educacao_superior/igc_cpc/2018/resultado_cpc_2017.xlsx |
+| `portal_CPC_edicao2018.csv` | INEP, https://download.inep.gov.br/educacao_superior/igc_cpc/2018/portal_CPC_edicao2018.csv |
+| `resultados_cpc_2019.xlsx` | INEP, https://download.inep.gov.br/educacao_superior/indicadores/resultados/2019/resultados_cpc_2019.xlsx |
+| `CPC_2021.xlsx` | INEP, https://download.inep.gov.br/educacao_superior/indicadores/resultados/2021/CPC_2021.xlsx |
+| `cpc_2022.xlsx` | INEP, https://download.inep.gov.br/educacao_superior/indicadores/resultados/2022/cpc_2022.xlsx |
+| `CPC_2023.xlsx` | INEP, https://download.inep.gov.br/educacao_superior/indicadores/resultados/2023/CPC_2023.xlsx |
 | `microdados_enade_2019_LGPD.zip`, `microdados_enade_2023.zip` | INEP, https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/enade |
 | `microdados_censo_da_educacao_superior_2018.zip`, `microdados_censo_da_educacao_superior_2024.zip` | INEP, https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-da-educacao-superior |
 | `microdados_enem_2018.zip`, `microdados_enem_2024.zip` | INEP, https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/enem |
@@ -45,7 +52,7 @@ Copies of all the files below, except the CAPES file of graduate students, are a
 | `br-capes-colsucup-discentes-2024-2025-12-01.csv`, `br-capes-colsucup-prog-2024-2025-12-01.csv` | CAPES open data, https://dadosabertos.capes.gov.br |
 | `sinopse_educacao_superior_<ano>.zip`, 2015 to 2018 and 2024 (extracted, script 18) | INEP, https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/sinopses-estatisticas/educacao-superior-graduacao |
 
-File names are those of the downloads. INEP occasionally republishes spreadsheets; the versions used here were downloaded in November 2026. [`DATA_SHA256SUMS.txt`](DATA_SHA256SUMS.txt) lists the SHA-256 checksum of each file, so that a new download can be checked against the version used here: run `sha256sum -c DATA_SHA256SUMS.txt` in the data folder (Linux or macOS), or compare with the output of `Get-FileHash <file>` in PowerShell (Windows).
+File names are those of the downloads. INEP occasionally republishes spreadsheets; the versions used here were downloaded in November 2026. The CPC spreadsheets of 2016 to 2022 (paper A, scripts 22-23) were downloaded on 4 December 2026; for 2018 the CSV version is used because the `.xlsx` would not download. [`DATA_SHA256SUMS.txt`](DATA_SHA256SUMS.txt) lists the SHA-256 checksum of each file, so that a new download can be checked against the version used here: run `sha256sum -c DATA_SHA256SUMS.txt` in the data folder (Linux or macOS), or compare with the output of `Get-FileHash <file>` in PowerShell (Windows).
 
 ## How to run
 
@@ -60,6 +67,13 @@ python 20_custo_hu.py
 python 21_robustez.py presencial
 python 21_robustez.py microdados
 python 21_robustez.py areas
+```
+
+Paper A (`paper/idd/`) adds two scripts, run after script 15; script 22 also needs the CPC spreadsheets listed above, and both are covered by the tests in `tests/` (`python -m pytest tests`):
+
+```
+python 22_cpc_contrafactual.py
+python 23_contagens.py
 ```
 
 Script 12 accepts editions as arguments (for example `python 12_serie_historica.py 2022 2023`) and merges them into the existing output; script 13 does the same. The number of bootstrap replications is set by the environment variable `B` in scripts 12, 13, 15 and 21 (default 1,000, as in the paper; `B=0` skips the intervals in scripts 13 and 15). Script 14 is superseded by script 15 and need not be run. Script 15 reads the IDD microdata of 2016 to 2023 (extracted archives or zip files anywhere under `DADOS`) and also uses `B`. Script 18 reads the Sinopses Estatísticas extracted in folders named `sinopse_educacao_superior_<year>`. Script 19 reads the IDD microdata of 2022 and 2023 and the Enem 2018 microdata (zip or extracted CSV). Script 21 runs in three parts, given as an argument, and needs the outputs of script 15. All bootstrap intervals resample institutions (all courses of an institution together), separately for the federal group and the comparison group, with 1,000 replications in every script; the increase between the first and last edition of each group of areas (script 21) resamples institutions jointly across the two editions. A full run of scripts 12, 13 and 15 takes a few minutes; scripts 12, 13 and 15 accept editions as arguments so that the run can be split.
@@ -97,6 +111,8 @@ xelatex paper && bibtex paper && xelatex paper && xelatex paper
 | `19_enem_entrada.py` | Position of 2022 and 2023 graduates (in-person courses) in the national distribution of Enem 2018 scores, federal and for-profit graduates of the same areas | Figure 1 and Section 6.1 |
 | `20_custo_hu.py` | Cost and value added among federal universities adding each university's own hospital budget units at 35% and 100%, unweighted and weighted by graduates | Section 6.5 and Table 11 (panel B) |
 | `21_robustez.py` | Robustness of the federal gaps: in-person courses only, value added without shrinkage, Enem coefficients estimated within courses, raw score of the graduates with an Enem score, and areas common to every edition of each group of areas, with all courses and with in-person courses only | Tables A1 and A2, Sections 6.3 and 6.4 |
+| `22_cpc_contrafactual.py` | Paper A: reproduces INEP's standardized IDD, IDD band, continuous CPC and CPC band of every edition from the published spreadsheets, stops if any check fails, and recomputes the IDD bands and the CPC of 2016-2021 with the IDD definition in force since 2022 (uses `indicadores.py`) | Paper A |
+| `23_contagens.py` | Paper A: band transitions, courses crossing the CPC 3 line by size, category, sector and mode, and the registered predictions P1-P3 (uses `contagens.py`) | Paper A |
 
 The comparisons by category in scripts 02 and 06 subtract national means of area deviations and are superseded by the within-area comparison of script 10, which the paper uses.
 
