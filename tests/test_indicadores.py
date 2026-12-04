@@ -50,6 +50,20 @@ def test_padronizada_degenerada():
     assert np.isnan(r.iloc[3])
 
 
+def test_casas_seis():
+    assert casas_publicadas(pd.Series([1.944978, 0.5])) == 6
+    s = pd.Series([1.944978])
+    assert faixa(s, casas_publicadas(s)).tolist() == [2]
+
+
+def test_faixa_cpc_ausentes():
+    cpc = pd.Series([4.2, 4.2, 4.2])
+    ins = pd.DataFrame({k: [1.0] * 3 for k in PESOS_CPC})
+    ins.loc[0, 'nidd'] = np.nan
+    ins.loc[1, 'infra'] = np.nan
+    assert faixa_cpc(cpc, ins, 4).tolist() == [5, 4, 5]
+
+
 def test_casas():
     assert casas_publicadas(pd.Series([3.2835, 1.1])) == 4
     assert casas_publicadas(pd.Series([4.207, 3.0])) == 3

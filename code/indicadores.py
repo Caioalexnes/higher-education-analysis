@@ -5,7 +5,7 @@ Rules (INEP technical notes, as fixed in the replication plan):
   otherwise 5 (z - z_min)/(z_max - z_min), with z_min, z_max taken over courses with |z| <= 3.
 - CPC = weighted sum of eight inputs; without the IDD component, nc takes weight 0.55.
 - Bands: 1 if < 0.945; 2 if < 1.945; 3 if < 2.945; 4 if < 3.945; else 5, but 5 only if every
-  input is above 0.945 (otherwise 4). Bands are computed after rounding to the published decimals.
+  input present and above 0.945, except that a missing IDD does not block it (otherwise 4). Bands are computed after rounding to the published decimals (up to 10).
 Imported by the scripts that read INEP spreadsheets and count courses.
 """
 import numpy as np
@@ -47,12 +47,12 @@ def nota_padronizada(x, area):
 
 
 def casas_publicadas(s):
-    """Number of decimals (0-4) of the published values."""
+    """Number of decimals (0-10) of the published values; a value has k decimals if |round(v, k) - v| < 1e-12."""
     v = s.dropna().to_numpy(dtype=float)
-    for d in range(5):
-        if (np.round(v, d) == v).all():
+    for d in range(11):
+        if (np.abs(np.round(v, d) - v) < 1e-12).all():
             return d
-    return 4
+    return 10
 
 
 def faixa(x, casas):
@@ -74,10 +74,13 @@ def cpc_continuo(insumos):
 
 
 def faixa_cpc(cpc, insumos, casas):
-    """CPC band; a 5 becomes 4 if any non-null input is at or below 0.945."""
+    """CPC band; a 5 becomes 4 if any input other than nidd is missing, or any non-missing input
+    (nidd included) is at or below 0.945. A missing nidd alone does not block band 5."""
     b = faixa(cpc, casas)
-    baixo = (insumos[list(PESOS_CPC)] <= LIMITES[0]).any(axis=1)
-    return b.mask(((b == 5) & baixo).fillna(False).astype(bool), 4)
+    ins = insumos[list(PESOS_CPC)]
+    baixo = (ins <= LIMITES[0]).any(axis=1)
+    ausente = ins.drop(columns='nidd').isna().any(axis=1)
+    return b.mask(((b == 5) & (baixo | ausente)).fillna(False).astype(bool), 4)
 
 
 def cpc_contrafactual(cpc_pub, nidd_pub, nidd_novo):
