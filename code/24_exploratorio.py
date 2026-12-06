@@ -4,8 +4,10 @@ Reads results/22_serie_corrigida.csv (stops if any of the editions 2016, 2017, 2
 results/22_status_areas.csv, results/22_reproducao.csv and results/15_idd_cursos_<ano>.csv (2016-2021).
 The samples are those of script 23 (contagens.amostra, main samples): the CPC sample of the paper's Tables 3 and 4 and
 the IDD sample of Table 2.
+Also reads results/15_parametros.csv (tau by edition and field) for the standard error of the new CPC.
 Writes results/24_exploratorio.csv: one row per number, with columns nome, valor (counts as integers, other values with
-4 decimals) and onde (section and paragraph of paper A, or table, where the number is printed).
+4 decimals) and onde (section and paragraph of paper A, or table, where the number is printed), and
+results/24_incerteza.csv: crossings of the 3 line beyond 1 and 2 standard errors of the new CPC, by size band.
 """
 import os, sys
 import numpy as np
@@ -24,6 +26,9 @@ BIOMEDICINA = (2019, 55)
 LETRAS_PORTUGUES = (2021, 904)
 TOL = 0.001  # reproduction tolerance of script 22
 TAMANHOS = c.rotulo_faixas(c.FAIXAS_TAMANHO)
+COLS_INCERTEZA = ['descem', 'descem_alem_1ep', 'descem_alem_2ep', 'sobem', 'sobem_alem_1ep', 'sobem_alem_2ep', 'se_cpc_mediana']
+TOL_INCLINACAO = 0.0005  # largest residual of the linear part of the standardization of the IDD
+ANO_SEM = 2021  # edition left out of the counts without an edition
 
 
 def lambda_por_tamanho(serie):
@@ -131,8 +136,95 @@ def diagnosticos(serie, tol=TOL, biomedicina=BIOMEDICINA, letras=LETRAS_PORTUGUE
                 letras_inclinacao=float(inclinacao), letras_intercepto=float(intercepto))
 
 
-def numeros(serie, status, reproducao, rec, d_cpc, d_idd):
-    """Rows (nome, valor, onde) of results/24_exploratorio.csv."""
+def cursos_distintos(d_cpc):
+    """Distinct course codes among the CPC grades that fall and among those that rise across the 3 line (a course that
+    crosses in two editions counts once)."""
+    desce = (d_cpc['pub'] >= 3) & (d_cpc['novo'] <= 2)
+    sobe = (d_cpc['pub'] <= 2) & (d_cpc['novo'] >= 3)
+    return dict(descem=int(d_cpc.loc[desce, 'curso'].nunique()), sobem=int(d_cpc.loc[sobe, 'curso'].nunique()))
+
+
+def sem_edicao(d_cpc, ano=ANO_SEM):
+    """Falls and rises of the 3 line (CPC sample) without the edition ano."""
+    t = c.cruzamentos(d_cpc[d_cpc['ano'] != ano])
+    return dict(descem=int(t['descem'].iloc[0]), sobem=int(t['sobem'].iloc[0]))
+
+
+def inclinacao_padronizacao(serie, tol=TOL_INCLINACAO):
+    """Slope of the standardized IDD on the IDD in each field-edition, 5 / (b - a): least-squares line of nidd_novo on
+    idd_novo among the courses of the series with 0 < nidd_novo < 5 (the linear part of INEP's rule 5 (x - a) / (b - a)).
+    Series indexed by (ano, area); NaN where fewer than 2 such courses. Raises ValueError if the largest absolute residual
+    of a fit exceeds tol (the part is then not linear)."""
+    d = serie[serie['idd_novo'].notna() & (serie['nidd_novo'] > 0) & (serie['nidd_novo'] < 5)]
+    res, maior = {}, 0.0
+    for chave, g in d.groupby(['ano', 'area']):
+        if len(g) < 2 or g['idd_novo'].nunique() < 2:
+            res[chave] = np.nan
+            continue
+        b, a = np.polyfit(g['idd_novo'], g['nidd_novo'], 1)
+        r = float((g['nidd_novo'] - (a + b * g['idd_novo'])).abs().max())
+        if r > tol:
+            raise ValueError(f'the linear part of the standardization is not linear in {chave}: residual {r:.6f} > {tol}')
+        res[chave], maior = float(b), max(maior, r)
+    out = pd.Series(res, dtype=float)
+    out.index.names = ['ano', 'area']
+    out.attrs['residuo_maximo'] = maior
+    return out
+
+
+def erro_padrao_cpc(d_cpc, parametros, serie, peso=PESO_IDD):
+    """Standard error of the new CPC that comes only from the prediction error of the new IDD (CPC sample).
+
+    se_idd = sqrt(tau^2 (1 - lambda)), tau by edition and field from results/15 (Enade points, a standard deviation) and
+    lambda of the course; inclinacao = 5 / (b - a) of the field-edition (inclinacao_padronizacao, fitted on every course of
+    the series); se_cpc = peso * inclinacao * se_idd. Returns d_cpc with the columns se_idd, inclinacao and se_cpc (NaN
+    where a part is missing). Raises ValueError if a grade that falls or rises has no finite se_cpc."""
+    tau = parametros.drop_duplicates(['ano', 'area']).set_index(['ano', 'area'])['tau']
+    chave = pd.MultiIndex.from_frame(d_cpc[['ano', 'area']])
+    inc = inclinacao_padronizacao(serie)
+    d = d_cpc.copy()
+    d['se_idd'] = np.sqrt(tau.reindex(chave).to_numpy() ** 2 * (1 - d['lambda'].to_numpy()))
+    d['inclinacao'] = inc.reindex(chave).to_numpy()
+    d['se_cpc'] = peso * d['inclinacao'] * d['se_idd']
+    cruza = ((d['pub'] >= 3) & (d['novo'] <= 2)) | ((d['pub'] <= 2) & (d['novo'] >= 3))
+    sem = cruza & ~np.isfinite(d['se_cpc'].astype(float))
+    if sem.any():
+        raise ValueError(f'{int(sem.sum())} grades that cross the 3 line have no finite standard error of the CPC '
+                         f'(field-editions {sorted(set(map(tuple, d.loc[sem, ["ano", "area"]].to_numpy())))[:5]})')
+    return d
+
+
+def incerteza(d, linha=LINHA_3):
+    """Crossings of the 3 line beyond 1 and 2 standard errors of the new CPC, by size band and in total.
+
+    d: output of erro_padrao_cpc. k = |cpc_novo - linha| / se_cpc over the falls and the rises; beyond 1 (2) standard
+    errors means k > 1 (k > 2), strictly (k rounded to 9 decimals, so that a grade exactly at 1 is not beyond). Columns:
+    descem, descem_alem_1ep, descem_alem_2ep, sobem, sobem_alem_1ep, sobem_alem_2ep (integers) and se_cpc_mediana
+    (median se_cpc over all grades of the band with a se_cpc). Rows: the size bands and 'Total' (the sum of the bands)."""
+    k = ((d['cpc_novo'] - linha).abs() / d['se_cpc']).round(9)
+    desce = (d['pub'] >= 3) & (d['novo'] <= 2)
+    sobe = (d['pub'] <= 2) & (d['novo'] >= 3)
+    linhas = {}
+    for tam in TAMANHOS:
+        faixa = d['tamanho'] == tam
+        linha_t = {}
+        for nome, m in (('descem', desce), ('sobem', sobe)):
+            m = m & faixa
+            linha_t[nome] = int(m.sum())
+            linha_t[nome + '_alem_1ep'] = int((m & (k > 1)).sum())
+            linha_t[nome + '_alem_2ep'] = int((m & (k > 2)).sum())
+        linhas[tam] = linha_t
+    t = pd.DataFrame.from_dict(linhas, orient='index')[COLS_INCERTEZA[:-1]].astype(int)
+    t.loc['Total'] = t.sum()
+    med = d.loc[d['tamanho'].isin(TAMANHOS) & d['se_cpc'].notna()]
+    t['se_cpc_mediana'] = pd.concat([med.groupby('tamanho')['se_cpc'].median().reindex(TAMANHOS),
+                                     pd.Series({'Total': med['se_cpc'].median()})])
+    t.index.name = 'tamanho'
+    return t
+
+
+def numeros(serie, status, reproducao, rec, d_cpc, d_idd, inc):
+    """Rows (nome, valor, onde) of results/24_exploratorio.csv; inc is the table of `incerteza`."""
     out = []
     add = lambda nome, valor, onde: out.append((nome, valor, onde))
     add('parcela_extremos_idd_publicados_1-14', extremos_pequenos(d_idd), '1 para. 6')
@@ -167,6 +259,13 @@ def numeros(serie, status, reproducao, rec, d_cpc, d_idd):
         add(f'cpc_{k}', v, 'Table 4 notes')
     for k, v in descem_por_faixa_idd(d_cpc).items():
         add(k, v, '5 para. 1')
+    for k, v in cursos_distintos(d_cpc).items():
+        add(f'{k}_cursos_distintos', v, '4.3 para. 1')
+    for k, v in sem_edicao(d_cpc).items():
+        add(f'{k}_sem_{ANO_SEM}', v, '4.4 para. 3')
+    for k in ('descem_alem_1ep', 'descem_alem_2ep', 'sobem_alem_1ep', 'sobem_alem_2ep'):
+        add(k, int(inc.loc['Total', k]), '5 para. 3')
+    add(f'descem_alem_2ep_{TAMANHOS[-1]}', int(inc.loc[TAMANHOS[-1], 'descem_alem_2ep']), '5 para. 3')
     return out
 
 
@@ -183,11 +282,15 @@ def principal():
     status = pd.read_csv(os.path.join(RES, '22_status_areas.csv'), sep=';')
     reproducao = pd.read_csv(os.path.join(RES, '22_reproducao.csv'), sep=';')
     rec = pd.concat([pd.read_csv(os.path.join(RES, f'15_idd_cursos_{a}.csv'), sep=';') for a in c.ANOS_ANTIGOS], ignore_index=True)
+    parametros = pd.read_csv(os.path.join(RES, '15_parametros.csv'), sep=';')
     d_cpc, d_idd = c.amostra(serie, indicador='cpc'), c.amostra(serie, indicador='idd')
-    out = pd.DataFrame([(n, formata(v), o) for n, v, o in numeros(serie, status, reproducao, rec, d_cpc, d_idd)],
+    inc = incerteza(erro_padrao_cpc(d_cpc, parametros, serie))
+    out = pd.DataFrame([(n, formata(v), o) for n, v, o in numeros(serie, status, reproducao, rec, d_cpc, d_idd, inc)],
                        columns=['nome', 'valor', 'onde'])
     out.to_csv(os.path.join(RES, '24_exploratorio.csv'), sep=';', index=False)
+    inc.to_csv(os.path.join(RES, '24_incerteza.csv'), sep=';', float_format='%.4f')
     print(out.to_string(index=False))
+    print(inc.to_string())
 
 
 if __name__ == '__main__':

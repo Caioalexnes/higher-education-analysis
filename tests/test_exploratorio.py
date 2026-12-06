@@ -21,7 +21,7 @@ def m():
 def serie(linhas):
     """Toy 22_serie_corrigida: each row is a dict, defaults fill the rest (a course of 2019 whose bands do not change)."""
     base = dict(ano=2019, curso=0, area=1, categoria='Pública Federal', modalidade='presencial', participantes=10, n_enem=10,
-                **{'lambda': 0.5}, idd_pub=0.1, idd_antigo=0.1, nidd_pub=2.5, nidd_cpc=2.5, nidd_rep=2.5, nidd_novo=2.5,
+                **{'lambda': 0.5}, idd_pub=0.1, idd_antigo=0.1, idd_novo=0.1, nidd_pub=2.5, nidd_cpc=2.5, nidd_rep=2.5, nidd_novo=2.5,
                 cpc_pub=3.0, cpc_novo=3.0, faixa_idd_pub=3, faixa_idd_novo=3, faixa_cpc_pub=4, faixa_cpc_novo=4,
                 area_entra=True, area_estrita=True, cpc_reproduz=True)
     d = pd.DataFrame([{**base, 'curso': i, **l} for i, l in enumerate(linhas)])
@@ -161,7 +161,8 @@ def arquivos(tmp, anos=c.ANOS_ANTIGOS):
     for ano in anos:
         linhas += [dict(ano=ano, area=12, n_enem=5, faixa_idd_pub=1, faixa_idd_novo=3),
                    dict(ano=ano, area=5710, n_enem=50, faixa_cpc_pub=3, faixa_cpc_novo=2, cpc_pub=2.0, cpc_novo=1.65,
-                        nidd_cpc=3.0, nidd_novo=2.0, faixa_idd_novo=2),
+                        nidd_cpc=3.0, nidd_novo=2.0, idd_novo=-0.25, faixa_idd_novo=2),
+                   dict(ano=ano, area=5710, n_enem=50, idd_novo=0.0, nidd_novo=2.5, area_entra=False),  # second point of the line
                    dict(ano=ano, area=1, n_enem=20, faixa_cpc_pub=2, faixa_cpc_novo=2, cpc_pub=1.8, cpc_novo=1.8, nidd_cpc=1.0,
                         nidd_novo=1.0)]
     linhas += [dict(ano=2019, area=55, idd_antigo=x, idd_pub=0.8 * x, area_entra=False) for x in (0.5, 1.0)]
@@ -169,6 +170,8 @@ def arquivos(tmp, anos=c.ANOS_ANTIGOS):
     serie(linhas).to_csv(tmp / '22_serie_corrigida.csv', sep=';', index=False)
     pd.DataFrame({'ano': list(anos), 'area': 12, 'cursos': 1, 'ligados': 1}).to_csv(tmp / '22_status_areas.csv', sep=';', index=False)
     pd.DataFrame({'ano': list(anos), 'cursos_idd_sem_cpc': 0, 'cursos_cpc_sem_idd': 0}).to_csv(tmp / '22_reproducao.csv', sep=';', index=False)
+    pd.DataFrame({'ano': [a for a in anos for _ in (0, 1)], 'area': [5710, 1] * len(anos), 'tau': 2.0}).to_csv(
+        tmp / '15_parametros.csv', sep=';', index=False)
     for ano in c.ANOS_ANTIGOS:
         pd.DataFrame({'curso': [1, 2], 'n_estudantes': [10, 11], 'n_modelo': [10.0, 10.0], 'idd_antigo_todos': [0.1, 0.3],
                       'idd_antigo_mantidos': [0.1, 0.2]}).to_csv(tmp / f'15_idd_cursos_{ano}.csv', sep=';', index=False)
@@ -186,6 +189,15 @@ def test_principal(m, tmp_path, monkeypatch, capsys):
     assert out.loc['descem', 'valor'] == '5' and out.loc['descem_idd_1_2', 'valor'] == '5'
     assert out.loc['biomedicina_razao', 'valor'] == '0.8000'
     assert out.loc['letras_intercepto', 'valor'] == '0.0500'
+    # new rows: five falls (one per edition, distinct toy course codes), four without 2021, slope 2, se_idd = 2 sqrt(0.5), se_cpc = 0.35 * 2 * se_idd
+    assert out.loc['descem_cursos_distintos', 'valor'] == '5' and out.loc['descem_cursos_distintos', 'onde'] == '4.3 para. 1'
+    assert out.loc['sobem_cursos_distintos', 'valor'] == '0'
+    assert out.loc['descem_sem_2021', 'valor'] == '4' and out.loc['descem_sem_2021', 'onde'] == '4.4 para. 3'
+    assert out.loc['sobem_sem_2021', 'valor'] == '0'
+    assert out.loc['descem_alem_1ep', 'valor'] == '0' and out.loc['descem_alem_1ep', 'onde'] == '5 para. 3'  # k = 0.295 / 0.99 < 1
+    assert out.loc['descem_alem_2ep_40+', 'valor'] == '0'
+    inc = pd.read_csv(tmp_path / '24_incerteza.csv', sep=';', index_col='tamanho')
+    assert list(inc.index) == ['1-14', '15-39', '40+', 'Total'] and inc.loc['Total', 'descem'] == 5
 
 
 def test_principal_para_sem_edicao(m, tmp_path, monkeypatch):
@@ -194,3 +206,81 @@ def test_principal_para_sem_edicao(m, tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='2018'):
         m.principal()
     assert not (tmp_path / '24_exploratorio.csv').exists()
+
+
+def test_cursos_distintos(m):
+    d = amostra_cpc([dict(curso=7, ano=2016, faixa_cpc_pub=3, faixa_cpc_novo=2), dict(curso=7, ano=2017, faixa_cpc_pub=4, faixa_cpc_novo=1),
+                     dict(curso=8, faixa_cpc_pub=3, faixa_cpc_novo=2), dict(curso=9, faixa_cpc_pub=3, faixa_cpc_novo=3),
+                     dict(curso=5, ano=2016, faixa_cpc_pub=2, faixa_cpc_novo=3), dict(curso=5, ano=2017, faixa_cpc_pub=1, faixa_cpc_novo=4)])
+    assert m.cursos_distintos(d) == dict(descem=2, sobem=1)
+    assert c.cruzamentos(d)[['descem', 'sobem']].iloc[0].tolist() == [3, 2]
+
+
+def test_sem_edicao(m):
+    d = amostra_cpc([dict(curso=1, ano=2021, faixa_cpc_pub=3, faixa_cpc_novo=2), dict(curso=2, ano=2021, faixa_cpc_pub=2, faixa_cpc_novo=3),
+                     dict(curso=3, ano=2019, faixa_cpc_pub=3, faixa_cpc_novo=2), dict(curso=4, ano=2018, faixa_cpc_pub=2, faixa_cpc_novo=4)])
+    assert m.sem_edicao(d) == dict(descem=1, sobem=1)
+    assert m.sem_edicao(d, ano=2019) == dict(descem=1, sobem=2)
+
+
+def linha_padronizacao(a, b, ano=2019, area=1, x=(0.0, 0.5, 1.0, 1.5)):
+    """Courses of one field-edition with nidd_novo = 5 (idd_novo - a) / (b - a), clipped at 0 and 5."""
+    linhas = [dict(ano=ano, area=area, idd_novo=v, nidd_novo=float(np.clip(5 * (v - a) / (b - a), 0, 5))) for v in x]
+    return linhas + [dict(ano=ano, area=area, idd_novo=a - 1.0, nidd_novo=0.0), dict(ano=ano, area=area, idd_novo=b + 1.0, nidd_novo=5.0)]
+
+
+def test_inclinacao_padronizacao(m):
+    s = serie(linha_padronizacao(-0.4, 1.6) + linha_padronizacao(-1.0, 0.5, area=2, x=(-0.5, -0.2, 0.0, 0.3)) + [dict(ano=2019, area=3, idd_novo=0.2, nidd_novo=2.5)])
+    t = m.inclinacao_padronizacao(s)
+    assert t.loc[(2019, 1)] == pytest.approx(5 / 2.0) and t.loc[(2019, 2)] == pytest.approx(5 / 1.5)
+    assert np.isnan(t.loc[(2019, 3)])  # one course on the linear part: no slope
+    assert t.attrs['residuo_maximo'] < 1e-12
+
+
+def test_inclinacao_residuo(m):
+    ruim = linha_padronizacao(-0.4, 1.6)
+    ruim[1]['nidd_novo'] += 0.01  # not on the line
+    with pytest.raises(ValueError, match='not linear'):
+        m.inclinacao_padronizacao(serie(ruim))
+    pequeno = linha_padronizacao(-0.4, 1.6)
+    pequeno[1]['nidd_novo'] += 0.0004  # inside the tolerance
+    assert m.inclinacao_padronizacao(serie(pequeno)).loc[(2019, 1)] == pytest.approx(2.5, abs=0.01)
+
+
+def d_se(linhas, tau=2.0, extra=()):
+    s = serie(linha_padronizacao(-0.4, 1.6) + list(extra))
+    d = amostra_cpc(linhas)
+    return s, d, pd.DataFrame({'ano': [2019], 'area': [1], 'tau': [tau]})
+
+
+def test_erro_padrao_cpc(m):
+    s, d, p = d_se([dict(faixa_cpc_pub=3, faixa_cpc_novo=2, cpc_novo=1.5, **{'lambda': 0.75}), dict(**{'lambda': np.nan})])
+    r = m.erro_padrao_cpc(d, p, s)
+    se_idd = np.sqrt(4.0 * 0.25)
+    assert r.loc[0, 'se_idd'] == pytest.approx(se_idd) and r.loc[0, 'inclinacao'] == pytest.approx(2.5)
+    assert r.loc[0, 'se_cpc'] == pytest.approx(0.35 * 2.5 * se_idd)
+    assert np.isnan(r.loc[1, 'se_cpc'])  # a grade without lambda that does not cross: left empty
+    # a falling grade without a finite se_cpc raises
+    s, d, p = d_se([dict(faixa_cpc_pub=3, faixa_cpc_novo=2, **{'lambda': np.nan})])
+    with pytest.raises(ValueError, match='no finite standard error'):
+        m.erro_padrao_cpc(d, p, s)
+    s, d, p = d_se([dict(faixa_cpc_pub=2, faixa_cpc_novo=4, area=9)])  # field-edition without tau and slope
+    with pytest.raises(ValueError, match='no finite standard error'):
+        m.erro_padrao_cpc(d, p, s)
+
+
+def test_incerteza_limiares(m):
+    # se_cpc = 0.5: k = |cpc_novo - 1.945| / 0.5 -> 1.0 (not beyond 1), 1.2, 2.0 (not beyond 2), 2.4
+    linhas = [dict(n_enem=10, faixa_cpc_pub=3, faixa_cpc_novo=2, cpc_novo=cn, se_cpc=0.5) for cn in (1.445, 1.345, 0.945, 0.745)]
+    linhas += [dict(n_enem=10, faixa_cpc_pub=2, faixa_cpc_novo=3, cpc_novo=2.445, se_cpc=0.5)]  # rise at k = 1
+    linhas += [dict(n_enem=10, se_cpc=0.1), dict(n_enem=50, faixa_cpc_pub=3, faixa_cpc_novo=2, cpc_novo=1.0, se_cpc=0.2)]
+    t = m.incerteza(amostra_cpc(linhas))
+    assert list(t.index) == ['1-14', '15-39', '40+', 'Total'] and t.index.name == 'tamanho'
+    assert t.loc['1-14', ['descem', 'descem_alem_1ep', 'descem_alem_2ep']].tolist() == [4, 3, 1]
+    assert t.loc['1-14', ['sobem', 'sobem_alem_1ep', 'sobem_alem_2ep']].tolist() == [1, 0, 0]
+    assert t.loc['40+', ['descem', 'descem_alem_1ep', 'descem_alem_2ep']].tolist() == [1, 1, 1]
+    assert t.loc['1-14', 'se_cpc_mediana'] == pytest.approx(0.5) and t.loc['40+', 'se_cpc_mediana'] == pytest.approx(0.2)
+    assert t.loc['15-39'].fillna(0).sum() == 0
+    assert t.loc['Total', 'se_cpc_mediana'] == pytest.approx(0.5)  # median of 0.5 x6, 0.1, 0.2
+    for col in t.columns[:-1]:
+        assert t.loc['Total', col] == t.loc[['1-14', '15-39', '40+'], col].sum() and np.issubdtype(t[col].dtype, np.integer)

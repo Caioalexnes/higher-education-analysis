@@ -87,6 +87,18 @@ save('tab_a_tamanho_sd', tab(COLS3, HEAD3, [row('principal', 'tamanho_sd', g, in
 # appendix: the same counts for the IDD band (spec T4)
 save('tab_a_cruzamentos_idd', tab(COLS3, HEAD3, t3('principal', z=rd('23_cruzamentos_idd'))))
 
+# appendix: crossings beyond the estimation error of the new CPC (exploratory, results/24_incerteza)
+def tab_a_incerteza():
+    z = rd('24_incerteza').set_index('tamanho')
+    head = ['Group & \\multicolumn{3}{c}{Falls} & \\multicolumn{3}{c}{Rises} & Median SE \\\\',
+            '\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}',
+            ' & Total & Beyond 1 SE & Beyond 2 SE & Total & Beyond 1 SE & Beyond 2 SE & of the CPC \\\\']
+    body = [f"{LAB['total' if g == 'Total' else g]} & " + ' & '.join(n0(z.loc[g, k]) for k in ('descem', 'descem_alem_1ep', 'descem_alem_2ep', 'sobem', 'sobem_alem_1ep', 'sobem_alem_2ep'))
+            + f" & {d(z.loc[g, 'se_cpc_mediana'], 3)} \\\\" for g in ('1-14', '15-39', '40+', 'Total')]
+    body.insert(3, '\\midrule')
+    save('tab_a_incerteza', tab('lrrrrrrr', head, body))
+tab_a_incerteza()
+
 # ---------- T4 ----------
 h, b = matrix(trans('23_transicoes_idd'), 'Published')
 ex = rd('23_extremos_idd'); ex = ex[ex.amostra == 'principal']
