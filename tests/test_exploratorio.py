@@ -190,9 +190,9 @@ def test_principal(m, tmp_path, monkeypatch, capsys):
     assert out.loc['biomedicina_razao', 'valor'] == '0.8000'
     assert out.loc['letras_intercepto', 'valor'] == '0.0500'
     # new rows: five falls (one per edition, distinct toy course codes), four without 2021, slope 2, se_idd = 2 sqrt(0.5), se_cpc = 0.35 * 2 * se_idd
-    assert out.loc['descem_cursos_distintos', 'valor'] == '5' and out.loc['descem_cursos_distintos', 'onde'] == '4.3 para. 1'
+    assert out.loc['descem_cursos_distintos', 'valor'] == '5' and out.loc['descem_cursos_distintos', 'onde'] == '4.4 para. 1'
     assert out.loc['sobem_cursos_distintos', 'valor'] == '0'
-    assert out.loc['descem_sem_2021', 'valor'] == '4' and out.loc['descem_sem_2021', 'onde'] == '4.4 para. 3'
+    assert out.loc['descem_sem_2021', 'valor'] == '4' and out.loc['descem_sem_2021', 'onde'] == '4.5 para. 3'
     assert out.loc['sobem_sem_2021', 'valor'] == '0'
     assert out.loc['descem_alem_1ep', 'valor'] == '0' and out.loc['descem_alem_1ep', 'onde'] == '5 para. 3'  # k = 0.295 / 0.99 < 1
     assert out.loc['descem_alem_2ep_40+', 'valor'] == '0'
@@ -269,15 +269,28 @@ def test_erro_padrao_cpc(m):
         m.erro_padrao_cpc(d, p, s)
 
 
+def test_erro_padrao_cpc_tau_por_campo(m):
+    # tau matched by (ano, area): another field in the same edition and the same field in another edition have their own tau
+    s = serie(linha_padronizacao(-0.4, 1.6) + linha_padronizacao(-1.0, 0.5, area=2, x=(-0.5, -0.2, 0.0, 0.3))
+              + linha_padronizacao(-0.4, 1.6, ano=2018))
+    p = pd.DataFrame({'ano': [2019, 2019, 2018], 'area': [1, 2, 1], 'tau': [2.0, 3.0, 5.0]})
+    d = amostra_cpc([dict(area=a, ano=y, faixa_cpc_pub=3, faixa_cpc_novo=2, **{'lambda': 0.0}) for a, y in ((1, 2019), (2, 2019), (1, 2018))])
+    r = m.erro_padrao_cpc(d, p, s)
+    assert r['se_idd'].tolist() == pytest.approx([2.0, 3.0, 5.0])
+    assert r['inclinacao'].tolist() == pytest.approx([2.5, 5 / 1.5, 2.5])
+    assert r['se_cpc'].tolist() == pytest.approx([0.35 * 2.5 * 2.0, 0.35 * 5 / 1.5 * 3.0, 0.35 * 2.5 * 5.0])
+
+
 def test_incerteza_limiares(m):
     # se_cpc = 0.5: k = |cpc_novo - 1.945| / 0.5 -> 1.0 (not beyond 1), 1.2, 2.0 (not beyond 2), 2.4
     linhas = [dict(n_enem=10, faixa_cpc_pub=3, faixa_cpc_novo=2, cpc_novo=cn, se_cpc=0.5) for cn in (1.445, 1.345, 0.945, 0.745)]
-    linhas += [dict(n_enem=10, faixa_cpc_pub=2, faixa_cpc_novo=3, cpc_novo=2.445, se_cpc=0.5)]  # rise at k = 1
+    linhas += [dict(n_enem=10, faixa_cpc_pub=2, faixa_cpc_novo=3, cpc_novo=2.445, se_cpc=0.5),  # rise at k = 1
+               dict(n_enem=10, faixa_cpc_pub=1, faixa_cpc_novo=3, cpc_novo=2.695, se_cpc=0.5)]  # rise at k = 1.5
     linhas += [dict(n_enem=10, se_cpc=0.1), dict(n_enem=50, faixa_cpc_pub=3, faixa_cpc_novo=2, cpc_novo=1.0, se_cpc=0.2)]
     t = m.incerteza(amostra_cpc(linhas))
     assert list(t.index) == ['1-14', '15-39', '40+', 'Total'] and t.index.name == 'tamanho'
     assert t.loc['1-14', ['descem', 'descem_alem_1ep', 'descem_alem_2ep']].tolist() == [4, 3, 1]
-    assert t.loc['1-14', ['sobem', 'sobem_alem_1ep', 'sobem_alem_2ep']].tolist() == [1, 0, 0]
+    assert t.loc['1-14', ['sobem', 'sobem_alem_1ep', 'sobem_alem_2ep']].tolist() == [2, 1, 0]
     assert t.loc['40+', ['descem', 'descem_alem_1ep', 'descem_alem_2ep']].tolist() == [1, 1, 1]
     assert t.loc['1-14', 'se_cpc_mediana'] == pytest.approx(0.5) and t.loc['40+', 'se_cpc_mediana'] == pytest.approx(0.2)
     assert t.loc['15-39'].fillna(0).sum() == 0

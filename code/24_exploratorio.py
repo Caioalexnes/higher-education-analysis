@@ -260,9 +260,9 @@ def numeros(serie, status, reproducao, rec, d_cpc, d_idd, inc):
     for k, v in descem_por_faixa_idd(d_cpc).items():
         add(k, v, '5 para. 1')
     for k, v in cursos_distintos(d_cpc).items():
-        add(f'{k}_cursos_distintos', v, '4.3 para. 1')
+        add(f'{k}_cursos_distintos', v, '4.4 para. 1')
     for k, v in sem_edicao(d_cpc).items():
-        add(f'{k}_sem_{ANO_SEM}', v, '4.4 para. 3')
+        add(f'{k}_sem_{ANO_SEM}', v, '4.5 para. 3')
     for k in ('descem_alem_1ep', 'descem_alem_2ep', 'sobem_alem_1ep', 'sobem_alem_2ep'):
         add(k, int(inc.loc['Total', k]), '5 para. 3')
     add(f'descem_alem_2ep_{TAMANHOS[-1]}', int(inc.loc[TAMANHOS[-1], 'descem_alem_2ep']), '5 para. 3')
