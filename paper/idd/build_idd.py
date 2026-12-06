@@ -37,7 +37,8 @@ for _, r in rep.iterrows():
     val = int(r.ano) >= 2022
     fora = ', '.join(AREAS.get(int(float(a)), str(int(float(a)))) for a in str(r.areas_fora).replace('nan', '').split(',') if a.strip()) if pd.notna(r.areas_fora) else '--'
     novo = d(r.max_dif_cpc_novo, 4) if val else '--'
-    body.append(f"{int(r.ano)}{'$^{\\dagger}$' if val else ''} & {n0(r.cursos_com_idd)} & {d(bruto.get(int(r.ano)), 4)} & {d(r.max_dif_nidd_rep, 4)} & {d(r.max_dif_cpc_rep, 4)} & {novo} & {int(r.n_cpc_nao_reproduzidos)} & {fora} \\\\")
+    adaga = '$^{\\dagger}$' if val else ''  # outside the f-string: Python 3.10 forbids backslashes there
+    body.append(f"{int(r.ano)}{adaga} & {n0(r.cursos_com_idd)} & {d(bruto.get(int(r.ano)), 4)} & {d(r.max_dif_nidd_rep, 4)} & {d(r.max_dif_cpc_rep, 4)} & {novo} & {int(r.n_cpc_nao_reproduzidos)} & {fora} \\\\")
 save('tab_reproducao', tab('lrrrrrrl', [
     'Edition & Courses with IDD & Max $|\\Delta|$ raw IDD (fields in) & Max $|\\Delta|$ std.\\ IDD & Max $|\\Delta|$ CPC & Max $|\\Delta|$ CPC, current IDD & CPCs not reproduced & Areas out \\\\'], body))
 
