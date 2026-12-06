@@ -1,0 +1,5 @@
+tamanho;descem;descem_alem_1ep;descem_alem_2ep;sobem;sobem_alem_1ep;sobem_alem_2ep;se_cpc_mediana
+1-14;161;4;0;538;95;8;0.3181
+15-39;632;167;31;60;18;7;0.2124
+40+;562;321;153;15;9;2;0.1365
+Total;1355;492;184;613;122;17;0.2306
