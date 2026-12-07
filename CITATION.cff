@@ -1,8 +1,9 @@
 cff-version: 1.2.0
 message: "If you use this code or these results, please cite them as below."
-title: "Selection or Teaching? Value Added and Cost in Brazilian Federal Universities: replication package"
-version: "0.7"
-doi: "10.5281/zenodo.24328157"
+title: "Brazilian higher education: replication packages for \"Selection or Teaching?\" and \"What the Old IDD Hid\""
+version: "0.8"
+doi: "10.5281/zenodo.24947661"
+date-released: "2026-12-07"
 authors:
   - family-names: "Cunha"
     given-names: "Caio A. F."
@@ -16,3 +17,7 @@ keywords:
   - public universities
   - Brazil
   - Enade
+  - IDD
+  - CPC
+  - course ratings
+  - accountability
