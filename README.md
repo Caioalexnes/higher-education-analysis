@@ -34,7 +34,7 @@ paper/idd/   paper A: paper_idd.tex, build_idd.py, tables/, figures/, paper_idd.
 
 ## Data
 
-Copies of the files below, except the CAPES file of graduate students, are archived at https://doi.org/10.5281/zenodo.24947447 (version 1.1, which adds the seven CPC spreadsheets of 2016 to 2023 used by paper A), with their original addresses and checksums; check them against [`DATA_SHA256SUMS.txt`](DATA_SHA256SUMS.txt). Place the files below in one folder and set the environment variable `DADOS` to that folder (default: the folder that contains this repository). Additional folders can be given in `DADOS_EXTRA`, separated by `:` on Linux and macOS or `;` on Windows.
+Copies of the files below, except the CAPES file of graduate students, are archived at https://doi.org/10.5281/zenodo.24948777 (version 1.2, the first with all seven CPC spreadsheets of 2016 to 2023 used by paper A), with their original addresses and checksums; check them against [`DATA_SHA256SUMS.txt`](DATA_SHA256SUMS.txt). Place the files below in one folder and set the environment variable `DADOS` to that folder (default: the folder that contains this repository). Additional folders can be given in `DADOS_EXTRA`, separated by `:` on Linux and macOS or `;` on Windows.
 
 | File | Source |
 |---|---|
@@ -165,7 +165,7 @@ The code and the text of the paper were produced with the assistance of a genera
 
 ## Citation
 
-See [`CITATION.cff`](CITATION.cff). Archived versions on Zenodo: code and results, https://doi.org/10.5281/zenodo.24947661 (version 0.8, both papers; version 0.7, "Selection or Teaching?" only: https://doi.org/10.5281/zenodo.24328157); copies of the public data files used, https://doi.org/10.5281/zenodo.24947447 (version 1.1; version 1.0: https://doi.org/10.5281/zenodo.24328003).
+See [`CITATION.cff`](CITATION.cff). Archived versions on Zenodo: code and results, https://doi.org/10.5281/zenodo.24947661 (version 0.8, both papers; version 0.7, "Selection or Teaching?" only: https://doi.org/10.5281/zenodo.24328157); copies of the public data files used, https://doi.org/10.5281/zenodo.24948777 (version 1.2; version 1.0: https://doi.org/10.5281/zenodo.24328003).
 
 ## License
 
