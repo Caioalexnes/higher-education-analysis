@@ -1,7 +1,7 @@
 {
-  "title": "Selection or Teaching? Value Added and Cost in Brazilian Federal Universities: replication package",
+  "title": "Brazilian higher education: replication packages for \"Selection or Teaching?\" and \"What the Old IDD Hid\"",
   "upload_type": "software",
-  "description": "<p>Code, intermediate results and LaTeX source of the working paper <em>Selection or Teaching? Value Added and Cost in Brazilian Federal Universities</em>. The paper places federal and for-profit graduates in the national distribution of admission-exam scores, compares federal and private higher-education courses of the same assessment area with the raw score in the national graduation exam (Enade) and INEP's value-added indicator (IDD), recomputes the IDD of the editions from 2016 to 2023 from INEP's student-level microdata with the definitions used before and after 2022, relates value added to current cost per student in 66 federal universities, and compares federal spending per student with private tuition under alternative treatments of university hospitals, research and taxes. All data are public; the raw data are archived in a separate record.</p>",
+  "description": "<p>Code, intermediate results and LaTeX sources of two papers. <em>Selection or Teaching? Value Added and Cost in Brazilian Federal Universities</em> places federal and for-profit graduates in the national distribution of admission-exam scores, compares courses with the national graduation exam (Enade) and INEP's value-added indicator (IDD), and relates value added to cost in federal universities (versions up to 0.7 of this record). <em>What the Old IDD Hid: Brazil's Value-Added Indicator and Course Ratings Recomputed, 2016&ndash;2021</em> reproduces INEP's published standardized IDD, preliminary course grade (CPC) and bands for 2016 to 2023 and recomputes those of 2016 to 2021 with the IDD definition in force since 2022 (scripts 22 to 24, paper/idd). Its design, with three predictions registered before the counts were computed, is in docs/superpowers/specs/2026-12-04-artigo-a-idd-design.md, and paper/idd/implementation_notes.md records every rule found while reproducing INEP's files. All data are public; copies of the raw files are archived in a separate record.</p>",
   "creators": [
     {
       "name": "Cunha, Caio A. F.",
@@ -17,12 +17,15 @@
     "public universities",
     "Brazil",
     "Enade",
-    "IDD"
+    "IDD",
+    "CPC",
+    "course ratings",
+    "accountability"
   ],
-  "version": "0.7",
+  "version": "0.8",
   "related_identifiers": [
     {
-      "identifier": "10.5281/zenodo.24328003",
+      "identifier": "10.5281/zenodo.24947447",
       "relation": "isSupplementedBy",
       "resource_type": "dataset",
       "scheme": "doi"
