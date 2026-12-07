@@ -21,7 +21,7 @@
 \setlength{\emergencystretch}{2em}
 
 \title{\textbf{What the Old IDD Hid}\\[0.2em]\large Brazil's Value-Added Indicator and Course Ratings Recomputed, 2016--2021}
-\author{Caio A. F. Cunha\\[0.2em]\normalsize Independent researcher, Brazil\thanks{ORCID: \href{https://orcid.org/0009-0008-2153-901X}{0009-0008-2153-901X}. Data, code and replication instructions: \url{https://github.com/Caioalexnes/higher-education-analysis}.}}
+\author{Caio A. F. Cunha\\[0.2em]\normalsize Independent researcher, Goi\^ania, Brazil\thanks{Corresponding author: \href{mailto:caioalex.nes@gmail.com}{caioalex.nes@gmail.com}. ORCID: \href{https://orcid.org/0009-0008-2153-901X}{0009-0008-2153-901X}. Data, code and replication instructions: \url{https://github.com/Caioalexnes/higher-education-analysis}.}}
 \date{December 2026}
 
 \begin{document}
@@ -29,12 +29,11 @@
 
 \begin{abstract}
 \singlespacing
-\noindent Until 2021, Brazil's official value-added indicator for undergraduate courses, the IDD, was computed as the part of each course's mean residual that the model did not attribute to the course. I recompute the IDD of every edition from 2016 to 2021 from INEP's student-level microdata, reproduce the published standardized IDD, the preliminary course grade (CPC) and their bands, and rebuild them with the definition INEP adopted in 2022, keeping every other input as published. In a random-intercept model the old indicator equals $(1-\lambda)$ times the course's mean residual and the new one $\lambda$ times it, where the reliability weight $\lambda$ rises with the number of graduates, so the old one compressed most the courses with most graduates. The published values are reproduced in every field and edition but two, which are left out: the raw IDD to within 0.042 points and the other values, except four CPCs with a missing input, to their published precision. With the current definition, the IDD band changes for 46\% of course-editions and the CPC band for 17\% of 38,042 course grades; 1,355 grades fall below 3, the threshold for an on-site visit at renewal and, for courses without a more recent visit grade, for new federal student loans, and 613 rise above it. Per course, the falls are most frequent in the largest courses and in distance learning, which hold most of the graduates affected, while the smallest courses rise on net. In a strict sample of fields whose raw IDD is reproduced to 0.001 points (0.0015 in 2021), 1,283 grades fall and 575 rise. The counterfactual is mechanical: it holds every other input fixed and assumes that no one reacts.
+\noindent Until 2021, Brazil's value-added indicator for undergraduate courses, the IDD, was the part of each course's mean residual that the model did not attribute to the course. I recompute the IDD of 2016--2021 from INEP's student-level microdata, reproduce the published standardized IDD, the preliminary course grade (CPC) and their bands, and rebuild them with the definition INEP adopted in 2022, keeping every other input as published. In a random-intercept model the old indicator equals $(1-\lambda)$ times the course's mean residual and the new one $\lambda$ times it, where $\lambda$ rises with the number of graduates, so the old one compressed most the courses with most graduates. The published values are reproduced in every field and edition but two, which are left out: the raw IDD to within 0.042 points and the other values, except four CPCs with a missing input, to their published precision. With the current definition, the IDD band changes for 46\% of course-editions and the CPC band for 17\% of 38,042 course grades; 1,355 grades fall below 3, the threshold for an on-site visit at renewal and, absent a more recent visit grade, for new federal student loans, and 613 rise above it. Per course, the falls are most frequent in the largest courses and in distance learning, while the smallest courses rise on net. In a strict sample of the best-reproduced fields, 1,283 grades fall and 575 rise. The counterfactual is mechanical: it holds every other input fixed and assumes that no one reacts.
 \end{abstract}
 
 \noindent\textbf{Keywords:} value added; higher education; accountability; course ratings; Brazil; Enade.\\
-\noindent\textbf{JEL codes:} I23; I28; H52.\\
-\noindent\textbf{Funding:} The author received no financial support for the research reported in this paper.
+\noindent\textbf{JEL codes:} I23; I28; H52.
 
 \newpage
 %======================================================================
@@ -141,6 +140,10 @@ The timeline is as follows. On 16 November 2026 I recomputed the raw IDD of 2016
 \end{itemize}
 P3 follows from the dispersion by size already known and is not an independent prediction. The counts are pooled over 2016--2021, in courses, and the sign of each count decides. Each rule found during the reproduction, listed above, was committed before the counts were computed. The last one, the tolerance for the apparently truncated values of 2021, followed a run in which the checks excluded 29 of the 30 fields of 2021; that run wrote a counterfactual series that was not used or committed, and no count came from it. The diagnosis, the dates and the commits of every rule are in the implementation notes of the replication package. Section~\ref{sec:results} reports the three predictions first; the other counts were specified in the design without a prediction, and the analyses that explain them are exploratory.
 
+\subsection{Software and the use of AI}\label{sec:software}
+
+The analysis code is written in Python. A generative AI system, Claude (Anthropic), wrote, tested and ran the code under my direction, and produced the tables and figures from it. I set the question, the design, the three predictions, every rule of the reproduction and the analyses to report, and I reviewed every result. The reproduction of INEP's published values is an external test of the code: it matches to the published precision in every field and edition but the two described above. Every script, test and result is in the replication package with the commit that produced it, so each number can be rebuilt without the AI system.
+
 %======================================================================
 \section{Results}\label{sec:results}
 %======================================================================
@@ -237,22 +240,25 @@ Until 2021, Brazil's value-added indicator for undergraduate courses was defined
 \section*{Data and code availability}
 All data are public. The code, the intermediate results and the instructions to reproduce every table and figure are maintained at \url{https://github.com/Caioalexnes/higher-education-analysis} and archived on Zenodo (\url{https://doi.org/10.5281/zenodo.24328157}); copies of the public data files, with their original addresses and checksums, are archived in a separate record (\url{https://doi.org/10.5281/zenodo.24328003}). The versions with the scripts, results and data files of this paper will be archived there at its release.
 
-\section*{Declaration of generative AI use}
-The author used Claude (Anthropic) throughout this work. Under the author's direction, the AI system wrote and tested the analysis code in Python, ran it, produced the tables and figures from that code, searched for and summarized sources, and drafted the text from the results. The author chose the question, the design, the predictions and the analyses, decided how the results are interpreted, reviewed the results and the sources, and revised the text. The author takes full responsibility for the content.
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
 
-\section*{Competing interests}
-The author reports no competing interests.
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+During the preparation of this work, the author used Claude (Anthropic) in order to search for and summarize sources and to draft the text from the results; its use in the research, writing and running the analysis code, is described in Section~\ref{sec:software}. The author chose the question, the design, the predictions and the analyses, decided how the results are interpreted, reviewed the results and the sources, and revised the text. After using this tool, the author reviewed and edited the content as needed and takes full responsibility for the content of the published article.
+
+\section*{Declaration of competing interest}
+The author declares that he has no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
 
 \bibliographystyle{plainnat}
 \bibliography{../refs}
 
 \clearpage
 \appendix
-\renewcommand{\thetable}{A\arabic{table}}
-\renewcommand{\thefigure}{A\arabic{figure}}
+\renewcommand{\thetable}{A.\arabic{table}}
+\renewcommand{\thefigure}{A.\arabic{figure}}
 \setcounter{table}{0}
 \setcounter{figure}{0}
-\section*{Appendix}
+\section*{Appendix A}
 
 Table~\ref{tab:a_idd} gives the counts of Table~\ref{tab:cross} for the IDD band instead of the CPC band, and Table~\ref{tab:a_se} the standard errors of Section~\ref{sec:discussion}.
 
